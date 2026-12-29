@@ -247,7 +247,7 @@ def swish(r, dur, lo, mid, hi, q=1.1, bright=0.0):
     n = n_(dur)
     t = np.linspace(0, 1, n)
     c = r.uniform(.42, .55)
-    v = np.where(t < c, np.sin(np.pi / 2 * t / c) ** 2, np.cos(np.pi / 2 * (t - c) / (1 - c)) ** 1.6)
+    v = np.where(t < c, np.sin(np.pi / 2 * t / c) ** 2, np.abs(np.cos(np.pi / 2 * (t - c) / (1 - c))) ** 1.6)
     f = np.where(t < c, lo + (mid - lo) * v, hi + (mid - hi) * v)
     x = sweep(pinkish(n, r), f, q) + .5 * sweep(pinkish(n, r), f * 2.3, 1.6) + bright * hp(r.standard_normal(n), 6000) * .25 * v
     flut = 1 + .25 * lp(r.standard_normal(n), 90, 2) / .05 * .3

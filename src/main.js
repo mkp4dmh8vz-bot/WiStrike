@@ -62,12 +62,13 @@ const loading = (async () => {
   const rough = params.has('rohbau');
   const opt = async (path, what) => { if (rough) return null; try { return await import(path); } catch (e) { console.warn(`[${what}] nicht verfügbar, einfache Fassung`, e.message); return null; } };
   const [renderer, vis, mod, aud] = await Promise.all([opt('./gfx/renderer.js', 'renderer'), opt('./map/visual.js', 'halle'), opt('./gfx/models/index.js', 'modelle'), opt('./audio/index.js', 'klang')]);
-  gfx = (renderer || R).createGfx({ canvas, quality: params.get('q') || guessQuality() });
+  // Renderer und Halle gehören zusammen: fehlt eines, laufen beide in der einfachen Fassung
+  gfx = (renderer && vis ? renderer : R).createGfx({ canvas, quality: params.get('q') || guessQuality() });
   const soundWorld = new E.World(mapData);
   audio = aud?.createAudio({ bus, mapData, world: soundWorld, settings, onProgress: (f) => progress('klang', f) }) || { load: async () => {}, unlock() {}, update() {}, setVolumes() {}, stopAll() {} };
   const safe = (f, fallback, what) => f().catch((e) => { console.warn(`[${what}] Laden fehlgeschlagen, einfache Fassung`, e); return fallback(); });
   [visual, models] = await Promise.all([
-    vis ? safe(() => vis.createMapVisual({ gfx, mapData, onProgress: (f) => progress('halle', f) }), () => R.createMapVisual({ gfx, mapData }), 'halle') : R.createMapVisual({ gfx, mapData }),
+    vis && renderer ? safe(() => vis.createMapVisual({ gfx, mapData, onProgress: (f) => progress('halle', f) }), () => R.createMapVisual({ gfx, mapData }), 'halle') : R.createMapVisual({ gfx, mapData }),
     mod ? safe(() => mod.loadModels({ gfx, onProgress: (f) => progress('modelle', f) }), () => ({}), 'modelle') : {},
     audio.load().catch((e) => console.warn('[klang]', e)),
   ]);
@@ -132,7 +133,7 @@ async function start(kind, code) {
     chooseTeam();
   } catch (e) {
     console.error(e); cleanup(s); menu.busy(false);
-    menu.message(e.message || 'Das hat nicht geklappt.', 'error');
+    menu.message(/dynamically imported|module script/i.test(e.message) ? 'Dieser Teil fehlt in der Testversion noch. „Allein gegen Bots“ geht schon.' : e.message || 'Das hat nicht geklappt.', 'error');
   }
 }
 const netTest = () => (params.has('vermittler') ? { config: { peerjs: params.get('vermittler') } } : {});

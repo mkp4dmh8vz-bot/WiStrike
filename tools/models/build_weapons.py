@@ -21,7 +21,7 @@ def build(idn, bake=True, world=True):
     if bake: print(f'Maske {os.path.getsize(os.path.join(OUT, idn + ".webp")) // 1024} KB', end=' ')
     if world:
         reset(); Q.lod = 1; w = Model(idn, seed=len(idn) * 7 + 1); ALL[idn](w)
-        for p in w.parts.values(): pass
+        if 'shell' in w.parts: bmesh.ops.delete(w.bm, geom=[f for f in w.bm.faces if f[w.lp] == w.parts['shell']['i']], context='FACES')      # einzelne Patrone nur in Ich-Sicht
         w.finish(bake=False); w.dec = []
         ao = w.vertex_ao(); w.fpart[:] = 0; keep = w.empties; w.empties = [(n, p, r, 'body') for n, p, r, q in keep]; w.parts = {'body': w.parts['body']}
         raw = os.path.join(TMP, idn + '_w.glb'); w.export(raw, ao); s2 = pack(raw, os.path.join(OUT, idn + '_w.glb')); print(f'| Welt: {w.tris} Dreiecke {s2}', end=' ')

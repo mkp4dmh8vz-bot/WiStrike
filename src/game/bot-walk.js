@@ -31,8 +31,6 @@ export class Walker {
     this.avoid = null;
     if (!path || !path.length) { this.askAt = t + 0.8 + Math.random() * 0.5; this.fails = (this.fails || 0) + 1; return; }
     this.fails = 0; this.path = path; this.i = 0;
-    // Der erste Punkt liegt oft hinter dem Bot, dann gleich zum nächsten
-    if (path.length > 1 && Math.hypot(path[0].x - m.x, path[0].z - m.z) < 0.9) this.i = 1;
   }
 
   // Wohin jetzt? Liefert { x, z, jump } mit Länge 1 oder null (stehen bleiben).

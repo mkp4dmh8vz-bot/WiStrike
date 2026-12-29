@@ -59,9 +59,9 @@ export function simpleCharacter(team) {
 
 export function simpleView(gfx, models) {
   const root = new THREE.Group(); gfx.viewScene.add(root); let held = null, kick = 0, drop = 1, phase = 0, busy = 0;
-  return { root, setWeapon(id) { held?.removeFromParent(); held = models.worldWeapon(id); root.add(held); drop = 1; }, play(a) { if (a === 'fire') kick = 1; if (a === 'slash' || a === 'stab' || a === 'throw') kick = 1.6; if (a === 'reload' || a === 'shell') busy = 1; if (a === 'cancel') busy = 0; },
+  return { root, setWeapon(id) { held?.removeFromParent(); held = models.worldWeapon(id); held.scale.setScalar(0.7); root.add(held); drop = 1; }, play(a) { if (a === 'fire') kick = 1; if (a === 'slash' || a === 'stab' || a === 'throw') kick = 1.6; if (a === 'reload' || a === 'shell') busy = 1; if (a === 'cancel') busy = 0; },
     update(dt, m) { kick = Math.max(0, kick - dt * 9); drop = Math.max(0, drop - dt * 3); busy = Math.max(0, busy - dt * 0.45); phase += (m.speed || 0) * dt * 1.7; const w = m.onGround ? Math.min(1, (m.speed || 0) / 6) : 0;
-      root.visible = root.visible && m.visible !== false; root.position.set(0.13 + Math.sin(phase) * 0.006 * w, -0.15 - Math.abs(Math.cos(phase)) * 0.008 * w - drop * 0.18 - Math.sin(busy * Math.PI) * 0.1, -0.3 + kick * 0.035); root.rotation.set(kick * 0.05 - drop * 0.6 + Math.sin(busy * Math.PI) * 0.4, 0, 0); },
+      root.visible = root.visible && m.visible !== false; root.position.set(0.16 + Math.sin(phase) * 0.006 * w, -0.17 - Math.abs(Math.cos(phase)) * 0.008 * w - drop * 0.18 - Math.sin(busy * Math.PI) * 0.1, -0.46 + kick * 0.035); root.rotation.set(kick * 0.05 - drop * 0.6 + Math.sin(busy * Math.PI) * 0.4, 0, 0); },
     muzzleWorld(o) { return o.set(0.14, -0.1, -0.85).applyMatrix4(gfx.camera.matrixWorld); }, ejectWorld(o) { return o.set(0.2, -0.1, -0.4).applyMatrix4(gfx.camera.matrixWorld); } };
 }
 
