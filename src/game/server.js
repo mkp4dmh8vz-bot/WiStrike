@@ -3,12 +3,12 @@
 // Ihre Bewegung rechnen die Mitspieler selbst und schicken dem Server ihre Lage.
 import { MOVE, NET, RULES, FLAG, PLAYER } from '../core/const.js';
 import { WEAPONS } from '../core/weapons.js';
-import { clamp } from '../core/mathx.js';
+
 import { encodeStates, decodeStates, isStates } from '../engine/net/codec.js';
 import { Player } from './player.js';
 import { Match } from './match.js';
 import { Combat } from './combat.js';
-import { Bomb, siteAt, inAnyBox } from './bomb.js';
+import { Bomb, inAnyBox } from './bomb.js';
 import { Grenades } from './grenades.js';
 import { Drops } from './drops.js';
 import { Vision, updateSpotted } from './vision.js';
@@ -180,7 +180,7 @@ export class GameServer {
     if (this.byPeer.has(peer)) return;
     if (msg.v !== PROTOCOL) { this.net.send(peer, { m: 'full', text: 'Deine Seite ist auf einem anderen Stand als die des Gastgebers. Ladet beide die Seite neu.' }, true); return; }
     if (this.byPeer.size >= NET.maxPlayers) { this.net.send(peer, { m: 'full', text: `Der Raum ist voll, es spielen schon ${NET.maxPlayers} Leute mit. Versuch es später noch einmal.` }, true); return; }
-    if (this.hostPeer === null) this.hostPeer = peer;        // Der Erste ist der Host selbst
+    if (this.hostPeer === null) this.hostPeer = this.net.peers?.().includes('local') ? 'local' : peer;   // 'local' = Spieler im selben Browser
     const p = this.addPlayer({ name: msg.name, peer });
     this.welcome(p);
     this.broadcast({ m: 'joined', id: p.id, name: p.name, bot: false }, peer);
@@ -444,4 +444,3 @@ function reloadStep(s, p, m) {
     gun.mag++; gun.reserve--;
   }
 }
-export { clamp, siteAt };

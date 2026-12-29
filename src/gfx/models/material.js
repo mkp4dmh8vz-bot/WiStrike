@@ -90,7 +90,7 @@ vec2 wsDh = vec2(0.0);
     } else if (wsKind < 2.5) { wsCol = mix(wsCol, wsCol * 1.7 + 0.018, clamp(chip * 0.7 + scr * 0.35, 0.0, 1.0)); wsRough -= chip * 0.12; }
     else { wsCol = mix(wsCol, vec3(0.42, 0.27, 0.14), clamp(chip * 0.6 + scr * 0.3, 0.0, 1.0)); }
   }
-  wsRough += (wsW.b - 0.5) * 0.20; wsCol *= 0.90 + 0.18 * wsW.b;
+  wsRough += (wsW.b - 0.5) * 0.09; wsCol *= 0.965 + 0.07 * wsW.b;
 #endif
 wsCol *= 0.55 + 0.45 * smoothstep(0.0, 0.75, wsAo);
 diffuseColor.rgb = wsCol;`;

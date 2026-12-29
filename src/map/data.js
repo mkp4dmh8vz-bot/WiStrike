@@ -46,9 +46,9 @@ export function createMap() {
       d: [sp(52, -6.5, E), sp(52, -4.5, E), sp(52, -2.5, E), sp(52, -0.5, E), sp(52, 1.5, E),
         sp(54, -5.5, E), sp(54, -3.5, E), sp(54, -1.5, E), sp(54, 0.5, E), sp(56, -2.5, E)],
       dm: [sp(-53.5, -3.5, -E), sp(-66, 2.5, -E), sp(-49.5, -30, Math.PI), sp(-24, -36.6 + 1.1, -E), sp(-2, -29.4, E), sp(-16, -30.5 + 1.1, 0),
-        sp(20, -34.5, 0), sp(27, -22.5, E), sp(48, -30, Math.PI), sp(36, -30.5, E), sp(52, -2.5, E), sp(44, 21, E), sp(36.5, 15, E),
-        sp(22, 24.8, 0), sp(-11, 28, -E), sp(-24, 25.5, E), sp(-48, 28, Math.PI), sp(-36, 11.5, 0), sp(-22, 0.8, 0), sp(3, -8, E),
-        sp(34, -12, E), sp(14.5, -2, E), sp(-38, 9.5, -E, STAGE + 0.02), sp(9, 10.5, E, STAGE + 0.02), sp(19, -1, E, STAGE + 0.02)],
+        sp(20, -34.5, 0), sp(27, -22.5, E), sp(45, -29, Math.PI), sp(36, -30.5, E), sp(52, -2.5, E), sp(44, 21, E), sp(36.5, 15, E),
+        sp(22, 24.8, 0), sp(-11, 28, -E), sp(-24, 25.5, E), sp(-50.8, 30.5, Math.PI), sp(-36, 11.5, 0), sp(-22, 0.8, 0), sp(3, -8, E),
+        sp(34, -12, E), sp(14.5, -2, E), sp(-38, 9.5, -E, STAGE + 0.02), sp(9, 10.5, E, STAGE + 0.02), sp(16, 1.8, E, STAGE + 0.02)],
     },
     buyZones: { a: [{ min: [-74, 0, -14], max: [-46.5, 4, 14] }], d: [{ min: [45.5, 0, -13], max: [60, 4, 7] }] },
     sites: [
@@ -170,7 +170,11 @@ function racks(k, rand) {
     const gap = (b) => r.open.includes(b) || r.station.includes(b);
     for (let b = 0; b < bays; b++) {
       if (gap(b)) {
-        for (const x of [x0 + b * bay, x0 + (b + 1) * bay]) box([x - 0.05, 0, r.z0], [x + 0.05, 2.25, r.z1], 'metal', { tag: 'stuetze' });
+        for (const x of [x0 + b * bay, x0 + (b + 1) * bay]) {
+          // am Übergabeplatz läuft die Fördertechnik durch, dort stehen nur die Eckstützen
+          if (r.station.includes(b) && (x === x0 || Math.abs(x - x1) < 0.01)) for (const z of [r.z0 + 0.04, r.z1 - 0.04]) box([x - 0.05, 0, z - 0.04], [x + 0.05, 2.25, z + 0.04], 'metal', { tag: 'stuetze' });
+          else box([x - 0.05, 0, r.z0], [x + 0.05, 2.25, r.z1], 'metal', { tag: 'stuetze' });
+        }
         continue;
       }
       let e = b; while (e + 1 < bays && !gap(e + 1)) e++;
@@ -542,7 +546,7 @@ function trayStore(k) {
 }
 
 // -------------------------------------------------------------------------------------------- Platz B: COM-Halle
-export const COM = { xs: [17.5, 23.5, 29.5, 35.5], z: 31.7, line: 27.4, wrap: 37.2, front: 30.2 };
+export const COM = { xs: [17.5, 23.5, 29.5, 35.5], z: 31.7, line: 27.4, wrap: 38.1, front: 30.2 };
 
 function siteB(k, pick) {
   const { conv, prop, pallet, column, cabinets, rollcage, clip, fill, box, part, emitters } = k;
@@ -606,17 +610,18 @@ function goodsOut(k, pick) {
   prop('forklift', 56.4, 0, 5.4, 1, [[[-1.1, 0, -0.55], [1.0, 2.15, 0.55], 'metal'], [[-2.0, 0, -0.35], [-1.1, 0.12, 0.35], 'metal']]);
   prop('handtruck', 47.8, 0, -8.2, 0, [[[-0.35, 0, -0.95], [0.35, 0.25, 0.75], 'metal']]);
   prop('desk', 41.0, 0, 4.2, 1, [[[-0.4, 0, -0.8], [0.4, 1.05, 0.8], 'sheet']], { kind: 'pult' });
-  cabinets(42.4, 23.6, 2, 0 + 3); cabinets(49.6, 23.6, 2, 4);
+  cabinets(42.4, 23.6, 2, 3); cabinets(49.6, 23.6, 2, 4);
   column(50.6, 5.2); column(50.6, -10.6);
 
-  // Versandgang zwischen Leitstand und Warenausgang
+  // Versandgang zwischen Leitstand und Warenausgang. Die Trennwand nimmt die Sicht quer durch die ganze Halle.
+  k.wall('z', 31.2, -10.4, -2.6, { y1: 3.2, style: 'trennwand' });
   pallet(35.2, -5.0, 'voll2', 1); pallet(36.1, -5.0, 'misch1', 1); pallet(35.2, -3.7, 'halb4', 1);
   pallet(29.4, -9.2, 'misch2', 0); pallet(29.4, -8.3, 'voll4', 0);
   pallet(38.8, 6.4, 'stapel14', 0); pallet(37.6, 6.4, 'stapel9', 0);
   pallet(38.6, -16.6, 'voll1', 0); pallet(37.4, -16.6, 'voll8', 0); pallet(28.2, -16.9, 'voll3', 0);
   rollcage(39.3, 1.6, 'voll', 0); rollcage(39.3, 2.5, 'voll', 0);
   column(33.4, -17.2); column(33.4, 7.2); column(28.6, 6.9);
-  cabinets(33, -17.55, 0, 0 + 0 || 4);
+  cabinets(33, -17.55, 0, 4);
 
   // Gang Nordost: Leergut und Ladeplatz
   pallet(46.4, -26.6, 'stapel14', 0); pallet(47.6, -26.6, 'stapel14', 0); pallet(46.4, -25.7, 'kiste1', 0); pallet(47.6, -25.7, 'kiste2', 0);
@@ -691,8 +696,8 @@ function movers(k) {
     const cranePose = (t, o) => { tt.at(t, o); o.y = 0; o.z = zA; o.hidden = false; return o; };
     const cartPose = (t, o) => { tt.at(t, o); o.z = zA; o.hidden = false; return o; };
     const crane = add('crane', [
-      mb([-2.15, 0.06, -0.4], [2.15, 0.42, 0.4], 'metal'), mb([-1.72, 0.42, -0.2], [-1.38, 22.6, 0.2], 'metal'), mb([1.38, 0.42, -0.2], [1.72, 22.6, 0.2], 'metal'),
-      mb([1.75, 0.42, -0.42], [2.45, 2.2, 0.42], 'sheet'), mb([-1.8, 22.6, -0.25], [1.8, 23, 0.25], 'metal'),
+      mb([-2.1, 0.06, -0.4], [2.1, 0.42, 0.4], 'metal'), mb([-1.72, 0.42, -0.2], [-1.38, 22.6, 0.2], 'metal'), mb([1.38, 0.42, -0.2], [1.72, 22.6, 0.2], 'metal'),
+      mb([1.75, 0.42, -0.42], [2.2, 2.2, 0.42], 'sheet'), mb([-1.8, 22.6, -0.25], [1.8, 23, 0.25], 'metal'),
     ], cranePose, { deadly: 1.5, aisle: i + 1 });
     const cart = add('carriage', [mb([-1.25, -0.1, -0.6], [1.25, 0, 0.6], 'metal'), mb([-1.36, -0.1, -0.5], [-1.26, 1.5, 0.5], 'metal'), mb([1.26, -0.1, -0.5], [1.36, 1.5, 0.5], 'metal')],
       cartPose, { deadly: 3.2, aisle: i + 1, crane: crane.id });
@@ -736,7 +741,7 @@ function movers(k) {
   // 5. COM-Halle: fertige Paletten fahren aus den Maschinen durch den Folienwickler
   const TB = 56, lane = { speed: 1.3, accel: 1.3 };
   COM.xs.forEach((x, i) => {
-    const toWrap = (37.2 - x) / 1.3 + 1 + 1.6;             // Fahrzeit bis zum Wickler
+    const toWrap = (COM.wrap - x) / 1.3 + 1 + 1.6;             // Fahrzeit bis zum Wickler
     const begin = i * 14 - toWrap;
     const load = i % 2 ? 'misch2' : 'misch1';
     const p = journey(TB).begin(begin - 5.4, [x, RH, COM.z]).go([[x, RH, COM.line, 0.5]], { speed: 1, accel: 1 });
@@ -755,7 +760,7 @@ function movers(k) {
     const way = { speed: 1.2, accel: 1.2 };
     const begin = i === 0 ? 3.4 : i === 1 ? 0 : 20;
     const base = journey(TD).begin(begin, from).go([[c.x, RH, c.z]], way);
-    const at = i === 1 ? base.now : base.now;              // Ankunft im Portal
+    const at = base.now;                                   // Ankunft im Portal
     const work = NL * take + 1;
     base.wait(work);
     base.go([[-14.4, RH, c.z]], way).hide().place(from);

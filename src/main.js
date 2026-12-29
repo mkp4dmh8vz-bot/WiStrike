@@ -50,20 +50,34 @@ function guessQuality() {
   } catch { return 'niedrig'; }
 }
 
+const warned = new Set();
+const warnOnce = (k, e) => { if (!warned.has(k)) { warned.add(k); console.warn(`[${k}] einfache Fassung`, e); } };
+
 const loading = (async () => {
   if (!matchMedia('(any-pointer: fine)').matches && !params.has('erzwingen')) throw new Error('WiStrike braucht Maus und Tastatur. Öffne den Link am PC.');
-  const [world, motorNet, ticker, input, nav, renderer, vis, mod, aud, srv, cli] = await Promise.all([
-    import('./engine/world.js'), import('./engine/net/index.js'), import('./engine/ticker.js'), import('./engine/input.js'), import('./engine/nav.js'),
-    import('./gfx/renderer.js'), import('./map/visual.js'), import('./gfx/models/index.js'), import('./audio/index.js'), import('./game/server.js'), import('./game/client.js')]);
-  E = { ...world, ...motorNet, ...ticker, ...input, ...nav, ...srv, ...cli };
-  gfx = renderer.createGfx({ canvas, quality: params.get('q') || guessQuality() });
+  const [world, net, ticker, input, nav, srv, cli, R] = await Promise.all([
+    import('./engine/world.js'), import('./engine/net/index.js'), import('./engine/ticker.js'), import('./engine/input.js'), import('./engine/nav.js').catch((e) => { console.warn('[wegnetz]', e.message); return {}; }), import('./game/server.js'), import('./game/client.js'), import('./rohbau.js')]);
+  E = { ...world, ...net, ...ticker, ...input, ...nav, ...srv, ...cli };
+  // Fehlt ein Grafik- oder Tonteil, springt die einfache Fassung aus rohbau.js ein. Das Spiel bleibt spielbar.
+  const rough = params.has('rohbau');
+  const opt = async (path, what) => { if (rough) return null; try { return await import(path); } catch (e) { console.warn(`[${what}] nicht verfügbar, einfache Fassung`, e.message); return null; } };
+  const [renderer, vis, mod, aud] = await Promise.all([opt('./gfx/renderer.js', 'renderer'), opt('./map/visual.js', 'halle'), opt('./gfx/models/index.js', 'modelle'), opt('./audio/index.js', 'klang')]);
+  gfx = (renderer || R).createGfx({ canvas, quality: params.get('q') || guessQuality() });
   const soundWorld = new E.World(mapData);
-  audio = aud.createAudio({ bus, mapData, world: soundWorld, settings, onProgress: (f) => progress('klang', f) });
+  audio = aud?.createAudio({ bus, mapData, world: soundWorld, settings, onProgress: (f) => progress('klang', f) }) || { load: async () => {}, unlock() {}, update() {}, setVolumes() {}, stopAll() {} };
+  const safe = (f, fallback, what) => f().catch((e) => { console.warn(`[${what}] Laden fehlgeschlagen, einfache Fassung`, e); return fallback(); });
   [visual, models] = await Promise.all([
-    vis.createMapVisual({ gfx, mapData, onProgress: (f) => progress('halle', f) }),
-    mod.loadModels({ gfx, onProgress: (f) => progress('modelle', f) }),
+    vis ? safe(() => vis.createMapVisual({ gfx, mapData, onProgress: (f) => progress('halle', f) }), () => R.createMapVisual({ gfx, mapData }), 'halle') : R.createMapVisual({ gfx, mapData }),
+    mod ? safe(() => mod.loadModels({ gfx, onProgress: (f) => progress('modelle', f) }), () => ({}), 'modelle') : {},
     audio.load().catch((e) => console.warn('[klang]', e)),
   ]);
+  const M = models; // fehlende Teile einzeln ersetzen
+  models = {
+    worldWeapon: (id) => { try { const o = M.worldWeapon?.(id); if (o) return o; } catch { /* einfache Form */ } return R.simpleWeapon(id); },
+    createCharacter: (t) => { try { const c = M.createCharacter?.(t); if (c) return c; } catch (e) { warnOnce('figur', e); } return R.simpleCharacter(t); },
+    createViewModel: () => { try { const v = M.createViewModel?.(); if (v) return v; } catch (e) { warnOnce('hand', e); } return R.simpleView(gfx, models); },
+    createEffects: (o) => { try { const x = M.createEffects?.(o); if (x) return x; } catch (e) { warnOnce('effekte', e); } return R.simpleEffects(gfx, o.world); },
+  };
   audio.world = soundWorld;
   for (const k in parts) progress(k, 1);
 })();
@@ -127,7 +141,7 @@ let navCache = null;
 async function loadNav(world) {
   if (navCache) return navCache;
   try { const r = await fetch(new URL('../assets/nav.json', import.meta.url)); if (r.ok) navCache = E.navFromJSON(await r.json()); } catch (e) { console.warn('[wegnetz]', e); }
-  return (navCache ??= E.buildNav(world));
+  return (navCache ??= E.buildNav?.(world) ?? null);
 }
 
 function cleanup(s) {

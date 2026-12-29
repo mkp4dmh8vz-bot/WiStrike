@@ -17,11 +17,9 @@ export class Flight {
     this.spin = 0;
   }
   // Rechnet bis zur Zeit t. onStep(flug, ereignisse) wird nach jedem Schritt gerufen, true beendet den Flug.
-  // Danach steht die Welt auf der Zeit des letzten Schritts, der Aufrufer stellt sie wieder richtig.
   advance(world, t, onStep) {
     while (this.time + TICK <= t + 1e-6) {
       this.time += TICK;
-      world.setTime(this.time);
       const p = this.p, ev = this.events; ev.length = 0;
       this.old.x = p.x; this.old.y = p.y; this.old.z = p.z;
       stepProjectile(world, p, TICK, ev);

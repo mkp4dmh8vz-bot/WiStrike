@@ -160,7 +160,7 @@ export function createHud({ root, bus, settings, mapData }) {
     const ak = `${me.helmet}`; if (ak !== st.armKey) { st.armKey = ak; $.armIcon.replaceChildren(icon(me.helmet ? 'vesthelm' : 'vest', '', me.helmet ? 'Weste und Helm' : 'Weste')); }
     // Geld und Ort
     text($.money, euro(me.money || 0));
-    if (st.money != null && me.money !== st.money) {
+    if (st.money != null && me.money !== st.money && Math.abs(me.money - st.money) < 9000) {
       const d = me.money - st.money;
       $.moneyDelta.textContent = (d > 0 ? '+' : '−') + euro(Math.abs(d)); $.moneyDelta.className = d > 0 ? 'plus' : 'minus';
       $.moneyDelta.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 2600, fill: 'forwards' });

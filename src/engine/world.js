@@ -195,7 +195,7 @@ export class World {
   // ------------------------------------------------------------------ Nachbarschaft
 
   // Sammelt alle Quader, die den Bereich berühren, in die Liste L
-  gather(L, x0, y0, z0, x1, y1, z1, mask) {
+  gather(L, x0, y0, z0, x1, y1, z1, mask, withMovers = true) {
     L.n = 0; L.x0 = x0; L.y0 = y0; L.z0 = z0; L.x1 = x1; L.y1 = y1; L.z1 = z1;
     const B = this.box, M = this.mask, g = this.grid, S = this._stampOf, id = ++this._stamp;
     if (x1 >= g.x && x0 <= g.hx && y1 >= g.y && y0 <= g.hy && z1 >= g.z && z0 <= g.hz) {
@@ -213,7 +213,7 @@ export class World {
         }
       }
     }
-    for (let q = 0; q < this.movers.length; q++) {
+    if (withMovers) for (let q = 0; q < this.movers.length; q++) {
       const mv = this.movers[q];
       if (mv.hidden || !(mv.mask & mask)) continue;
       if (mv.x + mv.x0 > x1 || mv.x + mv.x1 < x0 || mv.y + mv.y0 > y1 || mv.y + mv.y1 < y0 || mv.z + mv.z0 > z1 || mv.z + mv.z1 < z0) continue;

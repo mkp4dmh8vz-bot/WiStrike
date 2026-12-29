@@ -62,6 +62,12 @@ class Prim:
         bmesh.ops.bevel(self.bm, geom=es, offset=w, segments=seg, profile=0.5, affect='EDGES', clamp_overlap=True); return self
 
 
+def _outward(bm):
+    """Normalen sicher nach außen drehen (Vorzeichen des Rauminhalts prüfen)."""
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if bm.calc_volume(signed=True) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+
+
 _dummy = []
 def _slots(me):
     while len(_dummy) < 64: _dummy.append(bpy.data.materials.new(f'm{len(_dummy)}'))
@@ -75,20 +81,26 @@ def _to_mesh(bm):
 def _boolean(a, b, op, mat):
     if mat is not None:
         for f in b.bm.faces: f.material_index = MID[mat] + 1
-    A = bpy.data.objects.new('a', _to_mesh(a.bm)); B = bpy.data.objects.new('b', _to_mesh(b.bm))
+    A = bpy.data.objects.new('a', _to_mesh(a.bm)); B = bpy.data.objects.new('b', _to_mesh(b.bm)); va = abs(a.bm.calc_volume(signed=True)); best = None
     sc = bpy.context.scene.collection; sc.objects.link(A); sc.objects.link(B)
-    mo = A.modifiers.new('b', 'BOOLEAN'); mo.object = B; mo.operation = op; mo.solver = 'EXACT'; mo.material_mode = 'INDEX'
-    dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(A.evaluated_get(dg))
-    bm = bmesh.new(); bm.from_mesh(me); a.bm.free(); a.bm = bm
+    mo = A.modifiers.new('b', 'BOOLEAN'); mo.object = B; mo.operation = op
+    for solver in ('MANIFOLD', 'EXACT'):                       # Ergebnis am Rauminhalt prüfen, sonst anderes Verfahren
+        mo.solver = solver
+        if solver == 'EXACT': mo.material_mode = 'INDEX'
+        dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(A.evaluated_get(dg)); bm = bmesh.new(); bm.from_mesh(me); bpy.data.meshes.remove(me)
+        v = bm.calc_volume(signed=True) if len(bm.faces) else 0
+        if (op == 'DIFFERENCE' and va * 0.05 < v <= va * 1.0001) or (op == 'UNION' and v >= va * 0.999): best = bm; break
+        bm.free()
+    if best is None: print('  Ausschnitt misslungen, Baustein bleibt voll')
+    else: a.bm.free(); a.bm = best; bmesh.ops.remove_doubles(best, verts=best.verts, dist=1e-6); bmesh.ops.dissolve_degenerate(best, edges=best.edges, dist=1e-6)
     ma, mb = A.data, B.data
     bpy.data.objects.remove(A); bpy.data.objects.remove(B)
-    for m in (ma, mb, me): bpy.data.meshes.remove(m)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
-    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6)
+    for m in (ma, mb): bpy.data.meshes.remove(m)
 
 
 def poly(corners, k=1.0):
     """Vieleck mit Eckradien: Punkte (x, y) oder (x, y, Radius) oder (x, y, Radius, Stufen)."""
+    corners = [c for i, c in enumerate(corners) if math.hypot(c[0] - corners[i - 1][0], c[1] - corners[i - 1][1]) > 1e-6]
     out = []; n = len(corners)
     for i, c in enumerate(corners):
         p = Vector(c[:2]); rad = c[2] if len(c) > 2 else 0
@@ -140,7 +152,7 @@ def prism(plane, pts, a0, a1, bevel=0.0006, seg=1, holes=(), angle=50):
     if plane == 'fu': M = Matrix(((0, 0, 1, mid), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
     elif plane == 'ru': M = Matrix(((1, 0, 0, 0), (0, 0, -1, mid), (0, 1, 0, 0), (0, 0, 0, 1)))
     else: M = Matrix(((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, mid), (0, 0, 0, 1)))
-    bm.transform(M); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.transform(M); _outward(bm)
     for f in bm.faces: f.smooth = True; f.material_index = 0
     return Prim(bm, angle)
 
@@ -176,7 +188,7 @@ def _skin_rings(rings, cap0=True, cap1=True, closed=False, angle=50):
     if not closed:
         if cap0 and len(V[0]) > 2: bm.faces.new(V[0][::-1])
         if cap1 and len(V[-1]) > 2: bm.faces.new(V[-1])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    _outward(bm)
     for f in bm.faces: f.smooth = True
     return Prim(bm, angle)
 
@@ -309,7 +321,7 @@ class Model:
         self.dec.append((self.cur, vs, ns, uvs, F, glow))
 
     # ------------------------------------------------------------ Abschluss
-    def finish(self, bake=True, size=1024, samples=40):
+    def finish(self, bake=True, size=768, samples=14):
         me = bpy.data.meshes.new(self.id); self._cull(); bmesh.ops.triangulate(self.bm, faces=[f for f in self.bm.faces if len(f.verts) > 4], quad_method='BEAUTY', ngon_method='BEAUTY')
         self.bm.to_mesh(me); ob = bpy.data.objects.new(self.id, me); bpy.context.scene.collection.objects.link(ob)
         bpy.context.view_layer.objects.active = ob; ob.select_set(True)
@@ -356,7 +368,7 @@ class Model:
         ma = bpy.data.materials.new('bake'); ma.use_nodes = True; nt = ma.node_tree; nt.nodes.clear(); N = nt.nodes.new; L = nt.links.new
         def ao(dist, inside, smp):
             n = N('ShaderNodeAmbientOcclusion'); n.samples = smp; n.inside = inside; n.only_local = False; n.inputs['Distance'].default_value = dist; return n.outputs['AO']
-        co = N('ShaderNodeCombineColor'); L(ao(0.0022, True, 4), co.inputs[0]); L(ao(0.0045, False, 3), co.inputs[1]); L(ao(0.075, False, 6), co.inputs[2])
+        co = N('ShaderNodeCombineColor'); L(ao(0.0013, True, 3), co.inputs[0]); L(ao(0.0045, False, 3), co.inputs[1]); L(ao(0.075, False, 5), co.inputs[2])
         em = N('ShaderNodeEmission'); L(co.outputs[0], em.inputs['Color']); out = N('ShaderNodeOutputMaterial'); L(em.outputs[0], out.inputs['Surface'])
         ti = N('ShaderNodeTexImage'); ti.image = img; nt.nodes.active = ti
         ob.data.materials.clear(); ob.data.materials.append(ma)
@@ -364,8 +376,8 @@ class Model:
         bpy.ops.object.bake(type='EMIT')
         a = np.empty(size * size * 4, np.float32); img.pixels.foreach_get(a); a = a.reshape(size, size, 4)[::-1, :, :3]
         from scipy.ndimage import gaussian_filter
-        a = np.stack([gaussian_filter(a[..., i], s) for i, s in enumerate((0.6, 0.6, 1.4))], -1)
-        edge = np.clip((1 - a[..., 0]) * 2.0, 0, 1) * np.clip(a[..., 1] * 1.6 - 0.6, 0, 1); small = a[..., 1]; big = a[..., 2]
+        a = np.stack([gaussian_filter(a[..., i], s) for i, s in enumerate((0.8, 0.8, 1.6))], -1)
+        edge = np.clip((1 - a[..., 0]) * 1.75 - 0.05, 0, 1) * np.clip(a[..., 1] * 1.6 - 0.6, 0, 1); small = a[..., 1]; big = a[..., 2]
         aoo = np.clip(big ** 1.15 * (0.35 + 0.65 * small), 0, 1)
         res = np.stack([edge, aoo, small], -1); self.mask = (res * 255 + 0.5).astype(np.uint8); bpy.data.images.remove(img); bpy.data.materials.remove(ma)
 
