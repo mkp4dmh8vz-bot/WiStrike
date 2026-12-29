@@ -390,6 +390,7 @@ export class World {
 
   // Läuft den Strahl durch das Gitter. Ohne Liste: nächster Treffer (Index, Werte in _bn/_bf/_ba). Mit Liste: alle.
   _trace(ox, oy, oz, dx, dy, dz, max, mask, all) {
+    if (!(dx * dx + dy * dy + dz * dz > 0)) return -1; // ungültige Richtung (auch NaN) trifft nichts
     const M = this.mask, S = this._stampOf, g = this.grid, id = ++this._stamp;
     let best = max, bi = -1;
     this._bn = 0; this._bf = 0; this._ba = -1;

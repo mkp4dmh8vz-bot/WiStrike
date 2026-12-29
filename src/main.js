@@ -122,11 +122,11 @@ async function start(kind, code) {
     s.world = new E.World(mapData);
     s.client = new E.GameClient({ mapData, world: s.world, transport: s.transport, bus, input, settings, profile: { name: settings.name } });
     s.scene = createScene({ gfx, models, bus, world: s.world, mapData });
-    s.transport.onLeave?.(() => { if (kind === 'join' && session === s) end('Die Verbindung zum Host ist weg.', 'error'); });
     s.busy = false;
     if (s.code) history.replaceState(null, '', '#' + s.code);
-    await until(() => s.client.view?.connected || session !== s, 8000).catch(() => {});
+    await until(() => s.client.view?.connected || s.client.view?.refused || session !== s, 10000).catch(() => { throw new Error('Der Raum antwortet nicht. Versuch es noch einmal.'); });
     if (session !== s) return;
+    if (s.client.view.refused) throw new Error(s.client.view.refused);
     menu.busy(false); menu.hide(); canvas.hidden = false; gfx.resize();
     input.guard?.(true);
     running = true; last = performance.now(); requestAnimationFrame(frame);
@@ -157,6 +157,8 @@ function end(text = 'Spiel verlassen', art = 'info') {
   canvas.hidden = true; history.replaceState(null, '', location.pathname + location.search);
   menu.show(); menu.message(text, art);
 }
+
+bus.on('closed', (e) => { if (running && session) end(e.text || 'Die Verbindung ist weg.', 'error'); });
 
 // ------------------------------------------------------------------ Teamwahl, Pause, Tasten
 const room = () => (session?.code ? { code: session.code, link: `${location.origin}${location.pathname}#${session.code}` } : null);

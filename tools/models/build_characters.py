@@ -35,7 +35,7 @@ class Fig:
 
 # ---------------------------------------------------------------- Körper
 def body(team):
-    g = Grid((-0.62, -0.005, -0.27), (0.62, 1.52, 0.22), 0.0062); sy = lambda f: [f(1), f(-1)]; X, Y, Z = g.x, g.y, g.z
+    g = Grid((-0.62, -0.005, -0.27), (0.62, 1.56, 0.22), 0.0062); sy = lambda f: [f(1), f(-1)]; X, Y, Z = g.x, g.y, g.z
     g.add(ell(g, (0, 1.305, 0.004), (0.176, 0.195, 0.122))); g.add(ell(g, (0, 1.10, 0.0), (0.160, 0.20, 0.112)), 0.07); g.add(ell(g, (0, 0.955, 0.006), (0.168, 0.125, 0.126)), 0.06)
     for s in (1, -1):
         g.add(cone(g, (s * 0.035, 1.475, 0.006), (s * 0.160, 1.430, 0), 0.055, 0.066), 0.05); g.add(cone(g, SH * [s, 1, 1], EL * [s, 1, 1], 0.066, 0.053), 0.035); g.add(cone(g, EL * [s, 1, 1], (HA - DIR * 0.012) * [s, 1, 1], 0.053, 0.041), 0.02)
@@ -47,13 +47,13 @@ def body(team):
     if team == 'd':                                                                                 # Warnweste als dickere Lage über dem Oberkörper
         t = ell(g, (0, 1.29, 0.004), (0.186, 0.215, 0.133)); t = smin(t, ell(g, (0, 1.08, 0.0), (0.176, 0.21, 0.126)), 0.07); t = np.maximum(t, np.maximum(0.972 - Y, np.abs(X) - 0.176 + np.clip(Y - 1.36, 0, 1) * 0.22)); t = np.maximum(t, -(np.sqrt(X ** 2 + (Z + 0.05) ** 2) - 0.062 - np.clip(1.47 - Y, 0, 0.3) * -0.02) if False else t); g.add(t, 0.004)
     # Stiefel: Schaft, Fuß, Sohle
-    for s in (1, -1): g.add(cone(g, (s * 0.12, 0.17, 0.004), (s * 0.12, 0.085, 0.006), 0.060, 0.050), 0.006); g.add(cone(g, (s * 0.12, 0.062, 0.030), (s * 0.128, 0.050, -0.115), 0.050, 0.044), 0.03); g.d = np.maximum(g.d, 0.004 - Y); g.add(rbox(g, (s * 0.124, 0.013, -0.045), (0.050, 0.013, 0.125), 0.012), 0.004)
+    for s in (1, -1): g.add(cone(g, (s * 0.12, 0.17, 0.004), (s * 0.12, 0.085, 0.006), 0.060, 0.050), 0.006); g.add(cone(g, (s * 0.12, 0.062, 0.030), (s * 0.128, 0.050, -0.115), 0.050, 0.044), 0.03); g.d = np.maximum(g.d, 0.004 - Y); g.add(rbox(g, (s * 0.1235, 0.014, -0.040), (0.045, 0.014, 0.112), 0.014), 0.012)
     # Hände als halb geschlossene Handschuhe
     for s in (1, -1):
         c = HA * [s, 1, 1]; d = DIR * [s, 1, 1]; side = np.array([0, 0, -1.0]); pn = np.cross(d, side) * s; e = c + d * 0.045; g.add(cone(g, c - d * 0.02, e, 0.036, 0.040), 0.02)
         for i in range(4): k = e + side * (0.026 - i * 0.0185) + d * 0.030; a = k + d * 0.026 - pn * 0.010 * 0; b = a - pn * 0.036 - d * 0.004; g.add(cone(g, k, a, 0.0125, 0.0120), 0.006); g.add(cone(g, a, b, 0.0120, 0.0105), 0.004)
         g.add(cone(g, c + side * 0.022 + d * 0.012, c + side * 0.050 + d * 0.040 - pn * 0.018, 0.0150, 0.0120), 0.010)
-    v, f = g.mesh(); v = smooth_mesh(v, f, 3); return decimate(v, f, 5600)
+    v, f = g.mesh(); v = smooth_mesh(v, f, 3); return decimate(v, f, 3000 if team == 'd' else 4600)
 
 
 def weights(v, f):
@@ -77,14 +77,13 @@ def colorize(v, f, W, team):
     ax = lambda p: (np.abs(p[:, 0]) - SH[0]) * DIR[0] + (p[:, 1] - SH[1]) * DIR[1]; isarm = lambda p: np.abs(p[:, 0]) > 0.215
     cuts = [lambda p: p[:, 1] - 0.155, lambda p: p[:, 1] - 0.022, lambda p: np.where(isarm(p), 9, p[:, 1] - 0.985) if False else p[:, 1] - 0.985, lambda p: np.where(np.abs(p[:, 0]) > 0.3, ax(p) - (UP + FO - 0.030), -1.0)]
     band = (0.105, 0.150) if team == 'a' else (0.110, 0.145); cuts += [lambda p, b=b: np.where(np.abs(p[:, 0]) > 0.20, ax(p) - b, -1.0) for b in band]
-    if team == 'd': cuts += [lambda p, y=y: p[:, 1] - y for y in (1.035, 1.085, 1.155, 1.205)] + [lambda p, x=x: np.where(p[:, 1] > 1.18, np.abs(p[:, 0]) - x, -1.0) for x in (0.082, 0.122)]
+    if team == 'd': cuts += [lambda p: np.where(p[:, 1] > 0.9, np.abs(p[:, 0]) - 0.178 + np.clip(p[:, 1] - 1.36, 0, 1) * 0.20, -1.0), lambda p: p[:, 1] - 1.468] + [lambda p, y=y: p[:, 1] - y for y in (1.035, 1.085, 1.155, 1.205)] + [lambda p, x=x: np.where(p[:, 1] > 1.18, np.abs(p[:, 0]) - x, -1.0) for x in (0.082, 0.122)]
     for c in cuts: v, f, (W,), _ = split(v, f, [W], c(v))
     c = v[f].mean(1); a = ax(c); arm = (np.abs(c[:, 0]) > 0.200) & (a > 0.045); n = normals(v, f)[f].mean(1); J = MID['jacket_a'] if team == 'a' else MID['sleeve_d']; m = np.full(len(f), J); m[c[:, 1] < 0.985] = MID['pants_' + team]; m[arm] = J; m[(c[:, 1] < 0.155) & ~arm] = MID['boot']; m[(c[:, 1] < 0.022) & ~arm] = MID['rubber']; m[arm & (a > UP + FO - 0.030)] = MID['glove_' + team]
     if team == 'a': m[arm & (a > band[0]) & (a < band[1]) & (c[:, 0] < 0)] = MID['fabric_orange']
     else:
         m[arm & (a > band[0]) & (a < band[1])] = MID['stripe']; ves = ~arm & (c[:, 1] > 0.985) & (np.abs(c[:, 0]) < 0.178 - np.clip(c[:, 1] - 1.36, 0, 1) * 0.20) & (c[:, 1] < 1.468); m[ves] = MID['hivis']; y = c[:, 1]; x = np.abs(c[:, 0])
         m[ves & (((y > 1.035) & (y < 1.085)) | ((y > 1.155) & (y < 1.205)) | ((y > 1.205) & (x > 0.082) & (x < 0.122)))] = MID['stripe']
-        m[ves & (c[:, 2] < -0.05) & (x < 0.011)] = MID['fabric_black']
     return v, f, W, m
 
 
@@ -94,12 +93,14 @@ def head(fig, team):
     g.add(ell(g, (0, 1.705, -0.018), (0.0765, 0.094, 0.0965))); g.add(ell(g, (0, 1.632, -0.052), (0.0590, 0.076, 0.0620)), 0.035); g.add(cone(g, (0, 1.44, 0.012), (0, 1.62, -0.008), 0.0600, 0.0530), 0.03); g.add(ell(g, (0, 1.578, -0.088), (0.030, 0.020, 0.022)), 0.022)       # Kinn
     g.add(cone(g, (0, 1.672, -0.106), (0, 1.636, -0.124), 0.0085, 0.0125), 0.012); g.add(ell(g, (0, 1.690, -0.092), (0.054, 0.012, 0.020)), 0.016); g.add(ell(g, (0, 1.606, -0.106), (0.024, 0.0095, 0.011)), 0.010)
     for s in (1, -1): g.sub(ell(g, (s * 0.030, 1.665, -0.112), (0.017, 0.0115, 0.014)), 0.012); g.add(ell(g, (s * 0.0790, 1.655, -0.006), (0.0095, 0.030, 0.019)), 0.006); g.add(ell(g, (s * 0.043, 1.634, -0.080), (0.022, 0.020, 0.022)), 0.02)
-    v, f = g.mesh(); v = smooth_mesh(v, f, 2); v, f = decimate(v, f, 1500); f = f[(v[f][:, :, 1].min(1) > 1.446) & ~((v[f][:, :, 1].min(1) > 1.745))]; W = np.zeros((len(v), len(BONES))); h = sst((v[:, 1] - 1.500) / 0.055); W[:, BI['head']] = h; W[:, BI['neck']] = 1 - h
+    v, f = g.mesh(); v = smooth_mesh(v, f, 2); v, f = decimate(v, f, 1150); f = f[(v[f][:, :, 1].min(1) > 1.446) & ~((v[f][:, :, 1].min(1) > 1.745))]; W = np.zeros((len(v), len(BONES))); h = sst((v[:, 1] - 1.500) / 0.055); W[:, BI['head']] = h; W[:, BI['neck']] = 1 - h
+    
+    if team == 'a': f = f[v[f].mean(1)[:, 1] > 1.640]                                              # Rest verdeckt das Schlauchtuch
     hair = lambda p: np.where(p[:, 2] > 0.012, p[:, 1] - 1.632 + (p[:, 2] - 0.05) * 0.4, -1) if True else 0; v, f, (W,), _ = split(v, f, [W], hair(v)); c = v[f].mean(1); m = np.full(len(f), MID['skin']); m[hair(c) > 0] = MID['hair']; fig.put(v, f, m, W)
     for s in (1, -1): e = lathe([(-0.0095, 0), (-0.007, 0.0075), (0, 0.0108), (0.007, 0.0075), (0.0095, 0)], 10).move(s * 0.0300, 0.1000, 1.6640); fig.prim(e, 'white', 'head'); fig.prim(lathe([(0.0088, 0.0050), (0.0102, 0.0030), (0.0104, 0)], 10).move(s * 0.0300, 0.1003, 1.6640), 'eye', 'head'); fig.prim(box(s * 0.016, s * 0.046, 0.106, 0.1125, 1.6815, 1.6865, 0.002), 'hair', 'head')
     if team == 'a':
         # Schlauchtuch über Mund und Nase bis in den Kragen
-        g = Grid((-0.12, 1.43, -0.175), (0.12, 1.70, 0.12), 0.0040); X, Y, Z = g.x, g.y, g.z; d = ell(g, (0, 1.632, -0.050), (0.0670, 0.088, 0.0720)); d = smin(d, ell(g, (0, 1.665, -0.012), (0.0815, 0.085, 0.0930)), 0.04); d = smin(d, cone(g, (0, 1.44, 0.008), (0, 1.60, -0.008), 0.0740, 0.0640), 0.03); d = smin(d, cone(g, (0, 1.672, -0.106), (0, 1.630, -0.128), 0.011, 0.015), 0.014)
+        g = Grid((-0.12, 1.43, -0.175), (0.12, 1.70, 0.12), 0.0040); X, Y, Z = g.x, g.y, g.z; d = ell(g, (0, 1.632, -0.050), (0.0675, 0.088, 0.0820)); d = smin(d, ell(g, (0, 1.665, -0.012), (0.0815, 0.085, 0.0930)), 0.04); d = smin(d, cone(g, (0, 1.44, 0.008), (0, 1.60, -0.008), 0.0740, 0.0640), 0.03); d = smin(d, cone(g, (0, 1.672, -0.106), (0, 1.630, -0.128), 0.011, 0.015), 0.014)
         top = 1.652 + 0.030 * np.clip((-Z - 0.02) / 0.10, 0, 1) - 0.012 * np.clip(np.abs(X) / 0.08, 0, 1); d = d + 0.0022 * np.sin(Y * 175 + 2.0 * np.sin(X * 34) + 1.4 * np.sin(Z * 40)) * np.clip((1.645 - Y) / 0.05, 0, 1); d = np.maximum(d, Y - top); d = np.maximum(d, 1.448 - Y); g.add(d); v, f = g.mesh(); v = smooth_mesh(v, f, 2); v, f = decimate(v, f, 900); W = np.zeros((len(v), len(BONES))); h = sst((v[:, 1] - 1.495) / 0.06); W[:, BI['head']] = h; W[:, BI['neck']] = 1 - h; fig.put(v, f, 'scarf', W)
     else:
         # Headset über der Cap: Bügel, Ohrmuscheln, Mikrofon; dazu klare Schutzbrille mit dunklem Glas
@@ -120,7 +121,7 @@ def crown(th, t, lift=0.0):
 
 
 def cap(fig, team):
-    C, S = 'cap_' + team, 'seam_' + team; n, m = 72, 13; th = np.linspace(0, 2 * math.pi, n, endpoint=False); ts = 1 - (1 - np.linspace(0, 1, m + 1)[:-1]) ** 1.15; V = [crown(th, t) for t in ts]; V = np.concatenate(V + [crown(np.array([0.0]), np.array([1.0]))]); F = []
+    C, S = 'cap_' + team, 'seam_' + team; n, m = 48, 10; th = np.linspace(0, 2 * math.pi, n, endpoint=False); ts = 1 - (1 - np.linspace(0, 1, m + 1)[:-1]) ** 1.15; V = [crown(th, t) for t in ts]; V = np.concatenate(V + [crown(np.array([0.0]), np.array([1.0]))]); F = []
     for j in range(m - 1):
         for i in range(n): a, b = j * n + i, j * n + (i + 1) % n; F += [(a, b, b + n), (a, b + n, a + n)]
     F += [((m - 1) * n + i, (m - 1) * n + (i + 1) % n, m * n) for i in range(n)]; F = np.array(F); c = V[F].mean(1) - np.array([0, YB, ZC]); nn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
@@ -134,7 +135,7 @@ def cap(fig, team):
         for i in range(k - 1): f += [(i, i + 1, i + k), (i + 1, i + 1 + k, i + k)]
         f = np.array(f); fn = np.cross(Q_[f[0][1]] - Q_[f[0][0]], Q_[f[0][2]] - Q_[f[0][0]]); f = f if fn @ N_[0] > 0 else f[:, ::-1]; fig.put(Q_, f, mat, 'head', np.concatenate([N_, N_]))
     def cn(tt, t): e = 1e-3; a = crown(tt + e, t) - crown(tt - e, t); b = crown(tt, np.minimum(t + e, 1)) - crown(tt, t - e); q = np.cross(b, a); q /= np.linalg.norm(q, axis=-1, keepdims=True) + 1e-12; s = np.sign((q * (crown(tt, t) - np.array([0, YB, ZC]))).sum(-1, keepdims=True)); return q * s
-    tt = np.linspace(0.02, 0.93, 13)
+    tt = np.linspace(0.02, 0.93, 9)
     for k in range(6):
         for s in (1, -1): r = np.cos(tt * math.pi / 2) ** 0.75 * 0.095 + 1e-4; a = k * math.pi / 3 + s * np.minimum(0.0040 / r, 0.35); N_ = cn(a, tt); strip(crown(a, tt) + N_ * 0.0006, N_, 0.0011, S)
         # gesticktes Luftloch: Ring und dunkle Mitte
@@ -144,7 +145,7 @@ def cap(fig, team):
         f = np.array(f); fn = np.cross(ri[f[0][1]] - ri[f[0][0]], ri[f[0][2]] - ri[f[0][0]]); fig.put(ri, f if fn @ N_ > 0 else f[:, ::-1], S, 'head'); d = np.concatenate([ri[24:], [c - N_ * 0.0002]]); f = np.array([(i, (i + 1) % 12, 12) for i in range(12)]); fn = np.cross(d[1] - d[0], d[12] - d[0]); fig.put(d, f if fn @ N_ > 0 else f[:, ::-1], 'hole', 'head')
     top = crown(0.0, 1.0); fig.prim(lathe([(-0.002, 0.0072), (0.0010, 0.0072), (0.0030, 0.0056), (0.0040, 0.0026), (0.0042, 0)], 14).rot('r', 90).move(0, -top[2], top[1] - 0.0008), C, 'head')
     # Schirm: gebogen, oben und unten Stoff, mehrere parallele Ziernähte
-    half = 1.10; ns, nv = 24, 6
+    half = 1.10; ns, nv = 18, 4
     def visor(s, v, h=0.0): a = s * half; p = crown(a, 0.02); z = p[..., 2] - v * 0.0740 * np.cos(np.clip(np.abs(s), 0, 1) * math.pi / 2) ** 0.55; x = p[..., 0] * (1 + 0.10 * v * (1 - np.abs(s) ** 4)); y = p[..., 1] + 0.0010 - 0.0135 * v - 2.9 * x ** 2 * (0.35 + 0.65 * v) + h; return np.stack([x, y, z], -1)
     ss = np.linspace(-1, 1, ns + 1); vs = np.linspace(0, 1, nv + 1)
     for h, flip, mat in ((0.0016, False, C), (-0.0016, True, S if team == 'a' else C)):
@@ -154,9 +155,9 @@ def cap(fig, team):
         f = np.array(f); fn = np.cross(V[f[:, 1]] - V[f[:, 0]], V[f[:, 2]] - V[f[:, 0]]).sum(0)[1]; fig.put(V, f if (fn > 0) != flip else f[:, ::-1], mat, 'head')
     fig.prim(tube([(p[0], -p[2], p[1]) for p in visor(ss, 1.0)], 0.0021, 6, up=(0, 0, 1)), C, 'head')
     for k in range(VISOR_ROWS):
-        v = 0.12 + 0.78 * k / (VISOR_ROWS - 1); s = np.linspace(-0.93, 0.93, 23); P = visor(s, v, 0.0021); e = 1e-3; N_ = np.cross(visor(s + e, v) - visor(s - e, v), visor(s, v + e) - visor(s, v - e)); N_ /= np.linalg.norm(N_, axis=1, keepdims=True); N_ *= np.sign(N_[:, 1:2]); strip(P, N_, 0.0011, S)
+        v = 0.12 + 0.78 * k / (VISOR_ROWS - 1); s = np.linspace(-0.93, 0.93, 17); P = visor(s, v, 0.0021); e = 1e-3; N_ = np.cross(visor(s + e, v) - visor(s - e, v), visor(s, v + e) - visor(s, v - e)); N_ /= np.linalg.norm(N_, axis=1, keepdims=True); N_ *= np.sign(N_[:, 1:2]); strip(P, N_, 0.0011, S)
     # Stickerei: Schriftzug und Fadenkreuz, leicht erhaben, folgt der Wölbung
-    tg = np.linspace(0, 0.98, 200); hy = crown(np.zeros(200), tg)[:, 1]; arc = lambda x: x / 0.1000
+    tg = np.linspace(0, 0.98, 200); hy = crown(np.zeros(200), tg)[:, 1]; arc = lambda x: -x / 0.1000                         # von vorn gelesen läuft die Schrift nach -x
     def emb(polys, size, y0):
         for P, _ in polys:
             P = np.array(P) * size; k = len(P); a = arc(P[:, 0]); t = np.interp(YB + y0 + P[:, 1], hy, tg); N_ = cn(a + 1e-5, t); b = crown(a, t); hi = b + N_ * 0.0016; lo_ = b - N_ * 0.0006; f = np.array([(0, i, i + 1) for i in range(1, k - 1)]); fn = np.cross(hi[1] - hi[0], hi[2] - hi[0]); inv = fn @ N_[0] < 0; fig.put(hi, f[:, ::-1] if inv else f, 'thread', 'head', N_)
@@ -175,7 +176,7 @@ def gear(fig, team):
         fig.prim(box(-0.075, 0.075, -0.134, -0.118, 1.300, 1.352, 0.006), 'fabric_orange', 'chest')
     else:
         fig.prim(box(0.070, 0.128, 0.118, 0.142, 1.215, 1.300, 0.008, 2), 'poly_black', 'chest'); fig.prim(cyl((0.112, 0.130, 1.300), (0.112, 0.126, 1.365), 0.0050, 8), 'rubber', 'chest'); fig.prim(box(-0.128, -0.068, 0.121, 0.131, 1.262, 1.292, 0.002), 'blue', 'chest'); fig.prim(box(-0.085, 0.085, -0.142, -0.130, 1.250, 1.306, 0.005), 'blue', 'chest')
-    for s in ('R', 'L'): x = 0.115 if s == 'R' else -0.115; fig.prim(prism('ru', poly([(x - 0.050, 0.440, 0.018), (x + 0.050, 0.440, 0.018), (x + 0.054, 0.560, 0.022), (x - 0.054, 0.560, 0.022)]), 0.078, 0.108, 0.011, 2), 'rubber', 'shin' + s)
+    for s in ('R', 'L'): x = 0.115 if s == 'R' else -0.115; fig.prim(prism('ru', poly([(x - 0.046, 0.415, 0.018), (x + 0.046, 0.415, 0.018), (x + 0.050, 0.515, 0.022), (x - 0.050, 0.515, 0.022)]), 0.060, 0.094, 0.012, 2), 'rubber', 'shin' + s)
 
 
 def loop_belt():

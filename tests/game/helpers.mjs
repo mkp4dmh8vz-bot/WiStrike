@@ -42,3 +42,30 @@ export function setup({ mapData, nav = null, options = {}, name = 'Tester', stat
   const me = () => server.byId.get(client.id);
   return { net, bus, input, log, server, client, run, me, events: (type) => log.filter((e) => e[0] === type).map((e) => e[1]) };
 }
+
+// Nachgebautes Netz mit mehreren Clients und Laufzeit (delay in s je Richtung), dazu ein Server
+export function party({ mapData, nav = null, options = {}, names = ['Eins', 'Zwei'], delay = 0.05 }) {
+  const clock = { t: 100 }, queue = [], copy = (m) => (m instanceof ArrayBuffer ? m.slice(0) : JSON.parse(JSON.stringify(m)));
+  const post = (fn, m, rel) => queue.push({ at: clock.t + delay, fn, m: copy(m), rel });
+  const ends = new Map(), H = { msg: [], leave: [], peer: [] };
+  const host = { role: 'host', now: () => clock.t, rtt: () => delay * 2, peers: () => [...ends.keys()], onPeer: (f) => H.peer.push(f), onLeave: (f) => H.leave.push(f), onMessage: (f) => H.msg.push(f),
+    send: (id, m, rel = true) => { const e = ends.get(id); if (e) post((x) => e.msg.forEach((f) => f('host', x, rel)), m, rel); },
+    broadcast: (m, rel = true, except) => { for (const id of ends.keys()) if (id !== except) host.send(id, m, rel); }, close() {} };
+  const server = new GameServer({ mapData, world: new World(mapData), nav, transport: host, options });
+  const join = (name) => {
+    const id = 'p' + (ends.size + 1) + name, e = { msg: [], leave: [] }, log = [], bus = createBus(), input = fakeInput();
+    ends.set(id, e); H.peer.forEach((f) => f(id)); bus.on('*', (type, data) => log.push([type, data]));
+    const transport = { role: 'client', now: () => clock.t, rtt: () => delay * 2, peers: () => ['host'], onPeer() {}, onLeave: (f) => e.leave.push(f), onMessage: (f) => e.msg.push(f), send: (_, m, rel = true) => post((x) => H.msg.forEach((f) => f(id, x, rel)), m, rel), close() { ends.delete(id); H.leave.forEach((f) => f(id)); } };
+    const client = new GameClient({ mapData, world: new World(mapData), transport, bus, input, settings: structuredClone(DEFAULTS), profile: { name } });
+    return { id, client, input, log, transport, events: (type) => log.filter((x) => x[0] === type).map((x) => x[1]) };
+  };
+  const all = names.map(join);
+  const run = (seconds, each) => {
+    for (let n = Math.round(seconds * 60); n > 0; n--) {
+      clock.t += 1 / 60;
+      while (queue.length && queue[0].at <= clock.t) { const q = queue.shift(); q.fn(q.m); }
+      server.tick(1 / 60); for (const p of all) p.client.update(1 / 60); each?.();
+    }
+  };
+  return { server, all, run, join: (name) => { const p = join(name); all.push(p); return p; }, clock };
+}

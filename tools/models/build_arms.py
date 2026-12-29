@@ -71,7 +71,8 @@ def sleeve():
     m = len(V); V.append((0, 0, 0.026)); F += [(k, m, (k + 1) % n) for k in range(n)]
     V = np.array(V); F = np.array(F); N0 = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); cc = V[F].mean(1); out = np.where(((N0 * (cc - np.array([0, 0, 0.2])) * np.array([1, 1, 0])).sum(1) < 0) & (cc[:, 2] > 0.0225)); F[out] = F[out][:, ::-1]; return V, F
 sv, sf = sleeve(); sn = normals(sv, sf); sw = np.zeros((len(sv), len(J))); e = smooth((sv[:, 2] - FORE + 0.035) / 0.07); wr = smooth((0.045 - sv[:, 2]) / 0.03) * 0.35; sw[:, JI['upper']] = e; sw[:, JI['fore']] = (1 - e) * (1 - wr); sw[:, JI['hand']] = (1 - e) * wr
-cz = sv[sf].mean(1)[:, 2]; sm = np.where((cz > 0.030) & (cz < 0.0365), MID['fabric_black'], MID['sleeve_a']); sm = np.where((cz > 0.120) & (cz < 0.152), MID['fabric_orange'], sm)
+cz = sv[sf].mean(1)[:, 2]; nq = (len(sf) - 26) // 2; cz[:nq * 2] = np.repeat((cz[0:nq * 2:2] + cz[1:nq * 2:2]) / 2, 2)      # Farben je Viereck, sonst Zackenrand
+ sm = np.where((cz > 0.030) & (cz < 0.0365), MID['fabric_black'], MID['sleeve_a']); sm = np.where((cz > 0.120) & (cz < 0.152), MID['fabric_orange'], sm)
 sao = np.clip(0.55 + 0.45 * smooth((sv[:, 2] - 0.02) / 0.03), 0, 1)
 
 V = np.concatenate([v, sv]); F = np.concatenate([f, sf + len(v)]); N = np.concatenate([nrm, sn]); Wt = np.concatenate([W, sw]); M = np.concatenate([mat, sm]); A = np.concatenate([ao, sao])

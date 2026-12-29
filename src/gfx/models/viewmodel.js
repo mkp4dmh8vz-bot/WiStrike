@@ -5,13 +5,13 @@ import * as THREE from 'three';
 import { WEAPONS } from '../../core/weapons.js';
 import { clamp, damp, smooth } from '../../core/mathx.js';
 import { loadWeapon, nodes, asset } from './loader.js';
-import { getShared } from './material.js';
+import { surfaceMaterial } from './material.js';
 import { MAT } from './palette.js';
 
 const FORE = 0.265, UPPER = 0.29, D = Math.PI / 180;
 // Lage der Waffe im Bild: Ort des Griffs in Metern vor der Kamera, Drehung in Grad (Neigen, Drehen, Rollen)
 const HOLD = {
-  rifle: [0.105, -0.128, -0.265, 0.6, 2.4, 0], sniper: [0.108, -0.128, -0.255, 0.4, 2.0, 0], shotgun: [0.105, -0.122, -0.255, 0.8, 2.6, 0], smg: [0.100, -0.122, -0.285, 0.6, 2.6, 0],
+  rifle: [0.112, -0.146, -0.315, 1.0, 2.6, 0], sniper: [0.114, -0.148, -0.305, 0.8, 2.2, 0], shotgun: [0.112, -0.142, -0.305, 1.2, 2.8, 0], smg: [0.108, -0.142, -0.330, 1.0, 2.8, 0],
   pistol: [0.072, -0.112, -0.385, 0.8, 2.6, 0], knife: [0.128, -0.122, -0.300, 24, 24, 12], grenade: [0.120, -0.118, -0.330, 6, 10, -4], bomb: [0.02, -0.235, -0.440, 26, 0, 0],
 };
 const KICK = { rifle: [0.020, 1.5], sniper: [0.060, 5.0], shotgun: [0.050, 5.0], smg: [0.012, 1.0], pistol: [0.022, 5.5] };   // Rückstoß im Bild: Meter nach hinten, Grad nach oben
@@ -45,9 +45,9 @@ export class ViewModel {
   lookup(arms) {
     this.arm = {}; if (!arms) return;
     const g = arms.scene; g.updateMatrixWorld(true); this.root.add(g);
-    const n = nodes(g), S = getShared(); if (!S.arms) { S.arms = S.world; }
+    const n = nodes(g), mat = surfaceMaterial({});
     for (const s of ['R', 'L']) {
-      const mesh = n['arm' + s], bones = {}; mesh.frustumCulled = false;
+      const mesh = n['arm' + s], bones = {}; mesh.frustumCulled = false; mesh.material = mat;
       for (const b of ['upper', 'fore', 'hand']) bones[b] = n[b + s];
       bones.f = ['index', 'middle', 'ring', 'pinky'].map((f) => [1, 2, 3].map((i) => n[f + i + s])); bones.t = [1, 2, 3].map((i) => n['thumb' + i + s]);
       const at = mesh.geometry.attributes._mat, a = Uint8Array.from(at.array), stride = at.isInterleavedBufferAttribute ? at.data.stride : at.itemSize, off = at.offset || 0, map = {};
@@ -58,8 +58,6 @@ export class ViewModel {
       this.arm[s] = { mesh, bones, geo: { a: ga, d: gd }, side: s === 'R' ? 1 : -1 };
     }
   }
-
-  setArmMaterial(m) { for (const s in this.arm) this.arm[s].mesh.material = m; }
 
   setWeapon(id, { team } = {}) {
     if (team) { this.team = team; for (const s in this.arm) this.arm[s].mesh.geometry = this.arm[s].geo[team] || this.arm[s].geo.a; }
