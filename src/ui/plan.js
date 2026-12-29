@@ -40,8 +40,12 @@ export function createPlan(map, themeName) {
   const T = THEMES[themeName];
   const layers = sort(map);
   const r = map.radar || {};
-  const min = r.min || [map.bounds.min[0], map.bounds.min[2]];
-  const max = r.max || [map.bounds.max[0], map.bounds.max[2]];
+  let min = r.min || [map.bounds.min[0], map.bounds.min[2]];
+  let max = r.max || [map.bounds.max[0], map.bounds.max[2]];
+  if (themeName === 'leitstand' && layers.wall.length) {
+    // Im Menü nur die Halle zeigen, ohne leeren Rand
+    const W = layers.wall; min = [Math.min(...W.map((c) => c.min[0])) - 1, Math.min(...W.map((c) => c.min[2])) - 1]; max = [Math.max(...W.map((c) => c.max[0])) + 1, Math.max(...W.map((c) => c.max[2])) + 1];
+  }
   const size = { w: max[0] - min[0], d: max[1] - min[1] };
 
   // Festes Bild in gegebenem Maßstab (Bildpunkte je Meter)
@@ -127,8 +131,12 @@ export function plantView(canvas, map) {
   }
   const ro = new ResizeObserver(() => { base = null; });
   ro.observe(canvas);
+  let taken = [];
   function label(txt, x, z, px, color, align = 'center') {
     g.font = `${px}px Gidole, sans-serif`; g.textAlign = align; g.textBaseline = 'middle';
+    const w = g.measureText(txt).width / 2 + px * 0.3, hh = px * 0.62, bx = ox + (x - plan.min[0]) * scale, by = oy + (z - plan.min[1]) * scale;
+    if (bx - w < 0 || bx + w > canvas.width || taken.some((r) => Math.abs(r[0] - bx) < r[2] + w && Math.abs(r[1] - by) < r[3] + hh)) return;
+    taken.push([bx, by, w, hh]);
     g.lineWidth = px * 0.22; g.strokeStyle = 'rgba(223,227,224,.9)'; g.lineJoin = 'round';
     const X = ox + (x - plan.min[0]) * scale, Y = oy + (z - plan.min[1]) * scale;
     g.strokeText(txt, X, Y); g.fillStyle = color; g.fillText(txt, X, Y);
@@ -145,10 +153,11 @@ export function plantView(canvas, map) {
     g.drawImage(base, ox, oy);
     g.save(); g.translate(ox, oy); plan.arrows(g, scale, t); plan.movers(g, scale, t); g.restore();
     const u = Math.max(12, Math.min(canvas.width, canvas.height * 1.5) / 62);
+    taken = [];
     for (const s of map.sites) label(s.id, s.center[0], s.center[2], u * 3.4, '#2b3135');
-    for (const p of map.places || []) if (p.label !== false && p.max[0] - p.min[0] > 7 && !coversSite(p)) label(p.name, (p.min[0] + p.max[0]) / 2, (p.min[2] + p.max[2]) / 2 + (p.dz || 0), u * 0.92, '#3c454a');
     const a = mid(map.spawns.a), d = mid(map.spawns.d);
     label('Saboteure', a[0], a[1], u * 1.25, '#9a5b00'); label('Werkschutz', d[0], d[1], u * 1.25, '#174f8c');
+    for (const p of map.places || []) if (p.label !== false && !/^Unter|^Platz/.test(p.name) && p.max[0] - p.min[0] > 7 && !coversSite(p)) label(p.name, (p.min[0] + p.max[0]) / 2, (p.min[2] + p.max[2]) / 2 + (p.dz || 0), u * 0.92, '#3c454a');
   }
   return {
     start() { if (!raf) raf = requestAnimationFrame(draw); },

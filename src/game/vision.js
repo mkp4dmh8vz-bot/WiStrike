@@ -4,16 +4,10 @@ import { dirFrom, lerp } from '../core/mathx.js';
 import { throughSmoke } from './damage.js';
 
 export class Vision {
-  constructor(server) { this.s = server; this.d = { x: 0, y: 0, z: 0 }; this.rays = 0; }
+  constructor(server) { this.s = server; this.d = { x: 0, y: 0, z: 0 }; }
 
   // Freie Sicht von a nach b? (ohne Rauch)
-  line(a, b) {
-    const d = this.d, dist = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
-    if (dist < 0.05) return true;
-    d.x = (b.x - a.x) / dist; d.y = (b.y - a.y) / dist; d.z = (b.z - a.z) / dist;
-    this.rays++;
-    return !this.s.world.raycast(a, d, dist - 0.02, 'sight');
-  }
+  line(a, b) { return this.s.world.sees(a, b, 'sight'); }
   smoky(a, b) { return throughSmoke(a, b, this.s.grenades.smokes); }
 
   // Sieht das Auge "eye" den Spieler q? Geprüft werden Kopf, Brust und Knie.
