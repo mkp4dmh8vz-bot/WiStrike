@@ -1,0 +1,241 @@
+// Einstieg: lädt alles, zeigt das Menü, startet und beendet Partien und treibt die Bildschleife an.
+import { createBus } from './core/bus.js';
+import { loadSettings } from './core/settings.js';
+import { createMap } from './map/data.js';
+import { h } from './ui/dom.js';
+import { createMenu } from './ui/menu.js';
+import { createHud } from './ui/hud.js';
+import { createBuyMenu } from './ui/buymenu.js';
+import { createScoreboard } from './ui/score.js';
+
+const params = new URLSearchParams(location.search);
+const bus = createBus();
+const settings = loadSettings();
+const mapData = createMap();
+const canvas = document.getElementById('game');
+const ui = document.getElementById('ui');
+
+const menu = createMenu({
+  root: ui, bus, settings, mapData,
+  onHost: () => start('host'), onJoin: (code) => start('join', code), onSolo: () => start('solo'),
+  onSettings: applySettings,
+});
+const hud = createHud({ root: ui, bus, settings, mapData });
+const buy = createBuyMenu({ root: ui, bus, settings });
+const score = createScoreboard({ root: ui });
+
+// ------------------------------------------------------------------ Laden
+const parts = { halle: 0, modelle: 0, klang: 0 }, weight = { halle: 0.5, modelle: 0.35, klang: 0.15 };
+let gfx = null, visual = null, models = null, audio = null, sceneSync = null, E = null, loadError = null;
+
+function progress(key, f) {
+  parts[key] = Math.max(parts[key], Math.min(1, f || 0));
+  if (session?.busy) return;
+  const all = Object.keys(parts).reduce((s, k) => s + parts[k] * weight[k], 0);
+  menu.message(all < 0.999 ? 'Anlage wird geladen' : 'Bereit', all < 0.999 ? 'info' : 'ok', all < 0.999 ? all : null);
+}
+
+// Grafikstufe nach Grafikchip schätzen. Ruckelt es trotzdem, wird im Spiel heruntergeschaltet.
+function guessQuality() {
+  if (settings.quality !== 'auto') return settings.quality;
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    const x = gl.getExtension('WEBGL_debug_renderer_info');
+    const n = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    if (/swiftshader|llvmpipe|software|basic render/i.test(n)) return 'niedrig';
+    if (/rtx|radeon rx|radeon pro|arc a\d|apple m\d|gtx 1[06]/i.test(n)) return 'hoch';
+    if (/nvidia|geforce|radeon|iris xe|arc/i.test(n)) return 'mittel';
+    return 'niedrig';
+  } catch { return 'niedrig'; }
+}
+
+const loading = (async () => {
+  if (!matchMedia('(any-pointer: fine)').matches && !params.has('erzwingen')) throw new Error('WiStrike braucht Maus und Tastatur. Öffne den Link am PC.');
+  const [world, motorNet, ticker, input, nav, renderer, vis, mod, aud, srv, cli] = await Promise.all([
+    import('./engine/world.js'), import('./engine/net/index.js'), import('./engine/ticker.js'), import('./engine/input.js'), import('./engine/nav.js'),
+    import('./gfx/renderer.js'), import('./map/visual.js'), import('./gfx/models/index.js'), import('./audio/index.js'), import('./game/server.js'), import('./game/client.js')]);
+  E = { ...world, ...motorNet, ...ticker, ...input, ...nav, ...srv, ...cli };
+  gfx = renderer.createGfx({ canvas, quality: params.get('q') || guessQuality() });
+  const soundWorld = new E.World(mapData);
+  audio = aud.createAudio({ bus, mapData, world: soundWorld, settings, onProgress: (f) => progress('klang', f) });
+  [visual, models] = await Promise.all([
+    vis.createMapVisual({ gfx, mapData, onProgress: (f) => progress('halle', f) }),
+    mod.loadModels({ gfx, onProgress: (f) => progress('modelle', f) }),
+    audio.load().catch((e) => console.warn('[klang]', e)),
+  ]);
+  audio.world = soundWorld;
+  for (const k in parts) progress(k, 1);
+})();
+loading.catch((e) => { loadError = e; console.error(e); menu.message(e.message || 'Laden fehlgeschlagen. Seite neu laden.', 'error'); });
+
+// ------------------------------------------------------------------ Partie
+let session = null, input = null, running = false;
+
+async function start(kind, code) {
+  if (session) return;
+  const s = session = { kind, busy: true, code: null };
+  menu.busy(true);
+  const status = (text, art) => { if (session === s) menu.message(text, art === 'fehler' || art === 'error' ? 'error' : art === 'warn' ? 'warn' : 'info'); };
+  try {
+    status('Anlage wird geladen');
+    const timer = setInterval(() => { const all = Object.keys(parts).reduce((a, k) => a + parts[k] * weight[k], 0); if (all < 0.999) menu.message('Anlage wird geladen', 'info', all); }, 200);
+    try { await loading; } finally { clearInterval(timer); }
+    if (loadError) throw loadError;
+    input ??= new E.Input({ element: canvas, settings });
+    const m = settings.match;
+    if (kind === 'join') {
+      status(`Verbinde mit Raum ${code}`);
+      s.transport = await E.joinRoom({ code, onStatus: status, ...netTest() });
+      s.code = code;
+    } else {
+      const lb = E.createLoopback();
+      s.transport = lb.client;
+      let hostSide = lb.host;
+      if (kind === 'host') {
+        status('Raum wird geöffnet');
+        s.net = await E.hostRoom({ code: params.get('raum') || undefined, onStatus: status, ...netTest() });
+        s.code = s.net.code; hostSide = E.mergeTransports(lb.host, s.net);
+      }
+      const world = new E.World(mapData);
+      const nav = await loadNav(world);
+      s.server = new E.GameServer({ mapData, world, nav, transport: hostSide, options: { mode: m.mode, roundsToWin: m.roundsToWin, bots: m.bots, botLevel: m.botLevel, friendlyFire: false } });
+      s.ticker = E.createTicker(64, (dt) => { try { s.server.tick(dt); } catch (e) { console.error('[server]', e); } });
+      s.ticker.start();
+    }
+    const { createScene } = await import('./scene.js');
+    s.world = new E.World(mapData);
+    s.client = new E.GameClient({ mapData, world: s.world, transport: s.transport, bus, input, settings, profile: { name: settings.name } });
+    s.scene = createScene({ gfx, models, bus, world: s.world, mapData });
+    s.transport.onLeave?.(() => { if (kind === 'join' && session === s) end('Die Verbindung zum Host ist weg.', 'error'); });
+    s.busy = false;
+    if (s.code) history.replaceState(null, '', '#' + s.code);
+    await until(() => s.client.view?.connected || session !== s, 8000).catch(() => {});
+    if (session !== s) return;
+    menu.busy(false); menu.hide(); canvas.hidden = false; gfx.resize();
+    input.guard?.(true);
+    running = true; last = performance.now(); requestAnimationFrame(frame);
+    chooseTeam();
+  } catch (e) {
+    console.error(e); cleanup(s); menu.busy(false);
+    menu.message(e.message || 'Das hat nicht geklappt.', 'error');
+  }
+}
+const netTest = () => (params.has('vermittler') ? { config: { peerjs: params.get('vermittler') } } : {});
+const until = (f, ms) => new Promise((ok, no) => { const t0 = performance.now(); (function p() { if (f()) ok(); else if (performance.now() - t0 > ms) no(new Error('Zeit abgelaufen')); else setTimeout(p, 30); })(); });
+let navCache = null;
+async function loadNav(world) {
+  if (navCache) return navCache;
+  try { const r = await fetch(new URL('../assets/nav.json', import.meta.url)); if (r.ok) navCache = E.navFromJSON(await r.json()); } catch (e) { console.warn('[wegnetz]', e); }
+  return (navCache ??= E.buildNav(world));
+}
+
+function cleanup(s) {
+  running = false;
+  try { s.ticker?.stop(); s.client?.dispose?.(); s.server?.dispose?.(); s.scene?.dispose(); s.transport?.close?.(); s.net?.close?.(); } catch (e) { console.warn(e); }
+  if (session === s) session = null;
+}
+function end(text = 'Spiel verlassen', art = 'info') {
+  const s = session; if (!s) return;
+  cleanup(s); buy.hide(); score.hide(); hud.hide(); menu.hidePause(); menu.hideTeams();
+  input?.unlock(); input?.guard?.(false); audio?.stopAll?.();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  canvas.hidden = true; history.replaceState(null, '', location.pathname + location.search);
+  menu.show(); menu.message(text, art);
+}
+
+// ------------------------------------------------------------------ Teamwahl, Pause, Tasten
+const room = () => (session?.code ? { code: session.code, link: `${location.origin}${location.pathname}#${session.code}` } : null);
+function chooseTeam() {
+  release();
+  menu.hidePause();
+  menu.showTeams(session.client, (team) => { session.client.cmd.join(team); session.joined = true; grab(); }, room());
+}
+function openPause() {
+  if (!session || menu.pauseOpen || menu.teamsOpen) return;
+  buy.hide(); release();
+  menu.showPause({ resume: closePause, team: () => { menu.hidePause(); chooseTeam(); }, leave: () => end(), room: room(), admin: session.server ? (o) => session.client.cmd.admin(o) : null });
+}
+function closePause() { menu.hidePause(); menu.panel.hide(); grab(); }
+
+// Maus einfangen oder freigeben. "wanted" merkt sich, ob das Freigeben Absicht war.
+let wanted = false, fsTime = -1e9;
+async function grab() {
+  wanted = true; audio?.unlock?.(); input.enabled = true;
+  // Vollbild und Mausfang im selben Klick anfordern, sonst lehnt der Browser das zweite ab
+  const jobs = [];
+  if (settings.fullscreen && !document.fullscreenElement && !params.has('fenster')) { fsTime = performance.now(); jobs.push(input.fullscreen()); }
+  jobs.push(input.lock());
+  await Promise.allSettled(jobs);
+}
+function release() { wanted = false; input?.unlock(); }
+
+const isKey = (a, e) => settings.binds[a]?.includes(e.code);
+addEventListener('keydown', (e) => {
+  if (!session || session.busy || !session.client || !session.joined) return;
+  if (hud.chatOpen || menu.panel.capturing) return;
+  if (menu.panel.open) { if (e.code === 'Escape') { e.preventDefault(); menu.panel.hide(); } return; }
+  if (e.code === 'Escape') { e.preventDefault(); if (buy.open) { buy.hide(); grab(); } else if (menu.pauseOpen) closePause(); else if (!menu.teamsOpen) openPause(); return; }
+  if (menu.pauseOpen || menu.teamsOpen) return;
+  if (buy.open && /^(Digit|Numpad)\d$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) buy.digit(+e.code.slice(-1)); return; }
+  if (e.repeat) return;
+  if (isKey('buy', e)) { e.preventDefault(); if (buy.open) { buy.hide(); grab(); } else if (buy.show(session.client)) release(); }
+  else if (isKey('score', e)) { e.preventDefault(); score.show(session.client.view, room() ? `Raum ${room().code}` : 'Allein gegen Bots'); }
+  else if (isKey('chat', e) || isKey('teamchat', e)) {
+    e.preventDefault(); if (buy.open) return;
+    const team = isKey('teamchat', e); input.enabled = false; release();
+    hud.openChat(team, (txt) => { if (txt) session?.client.cmd.chat(txt, team); grab(); });
+  }
+}, true);
+addEventListener('keyup', (e) => { if (isKey('score', e)) score.hide(); }, true);
+document.addEventListener('pointerlockchange', () => {
+  // Maus wurde ohne unser Zutun frei (Esc, Fensterwechsel): Pausenmenü zeigen
+  if (document.pointerLockElement || !wanted || !session || session.busy) return;
+  if (performance.now() - fsTime < 1500) { setTimeout(() => { if (wanted && !document.pointerLockElement) input.lock()?.catch?.(() => {}); }, 250); return; } // Wechsel ins Vollbild
+  wanted = false; if (!buy.open && !hud.chatOpen && !menu.teamsOpen) openPause();
+});
+canvas.addEventListener('mousedown', () => { if (session?.joined && !input.locked && !menu.pauseOpen && !menu.teamsOpen) { if (buy.open) buy.hide(); grab(); } });
+addEventListener('resize', () => gfx?.resize());
+addEventListener('contextmenu', (e) => { if (session) e.preventDefault(); });
+
+function applySettings(what) {
+  if (gfx && settings.quality !== 'auto' && gfx.quality !== settings.quality) { gfx.setQuality(settings.quality); visual?.setQuality?.(settings.quality); }
+  audio?.setVolumes?.(settings.vol);
+  if (what === 'Dein Name') return;
+}
+
+// ------------------------------------------------------------------ Bildschleife
+let last = 0, slow = 0;
+function frame(now) {
+  if (!running || !session?.client) return;
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, Math.max(0.0005, (now - last) / 1000)); last = now;
+  const s = session, c = s.client;
+  try {
+    c.update(dt);
+    const t = s.transport.now(), cam = c.camera, v = c.view;
+    s.scene.update(c, t, dt);
+    visual.update(t, dt, cam);
+    audio.world?.setTime(t);
+    audio.update({ t, dt, x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch, alive: v.me.alive, flash: v.me.flash });
+    hud.update(c, t, dt); buy.update(); score.update(v, room() ? `Raum ${room().code}` : 'Allein gegen Bots');
+    if (v.phase === 'matchend' && score.el.hidden) score.show(v, 'Die nächste Partie startet gleich.');
+    else if (v.phase !== 'matchend' && s.endBoard) score.hide();
+    s.endBoard = v.phase === 'matchend';
+    gfx.render(dt);
+    s.frames = (s.frames || 0) + 1; if (s.frames === 3) window.__ready = true;
+  } catch (e) { if (!s.err) { s.err = 1; console.error('[bild]', e); } }
+  // Bei "Automatisch" herunterschalten, wenn es dauerhaft ruckelt
+  if (settings.quality === 'auto' && !params.has('q') && document.hasFocus()) {
+    slow = dt > 1 / 42 ? slow + dt : Math.max(0, slow - dt * 2);
+    if (slow > 5 && gfx.quality !== 'niedrig') { slow = 0; const q = gfx.quality === 'hoch' ? 'mittel' : 'niedrig'; gfx.setQuality(q); visual.setQuality?.(q); bus.emit('notice', { text: `Grafik auf „${q}“ gestellt, damit es flüssig läuft`, kind: 'info', time: 4 }); }
+  }
+}
+
+// ------------------------------------------------------------------ Los
+menu.show((location.hash.match(/^#([A-Za-z0-9]{5})$/)?.[1] || '').toUpperCase());
+menu.message('Anlage wird geladen', 'info', 0.01);
+addEventListener('hashchange', () => { const c = location.hash.slice(1).toUpperCase(); if (!session && c.length === 5) menu.show(c); });
+window.__ws = { get session() { return session; }, get gfx() { return gfx; }, get visual() { return visual; }, bus, settings, mapData, start, end };
+// Schnellstart für Tests: ?solo=a
+if (params.has('solo')) { settings.name ||= 'Tester'; start('solo').then(() => { menu.hideTeams(); session.client.cmd.join(params.get('solo') || 'auto'); session.joined = true; }); }

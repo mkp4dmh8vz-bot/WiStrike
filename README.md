@@ -1,1 +1,58 @@
 # WiStrike
+
+Taktik-Shooter im Browser: 5 gegen 5 in einer vollautomatischen Logistikanlage. Kräne fahren, Paletten laufen im Kreis, auf der Fördertechnik kann man mitfahren.
+
+**Spielen:** https://mkp4dmh8vz-bot.github.io/WiStrike/ (nur am PC, am besten Chrome oder Edge im Vollbild)
+
+## So geht's
+
+1. Namen eintragen.
+2. **Raum öffnen** und den Link an Freunde schicken, oder **Allein gegen Bots** spielen.
+3. Team wählen. Saboteure legen den Sprengsatz auf Platz A oder B, der Werkschutz verhindert das.
+
+| Taste | Wirkung |
+|---|---|
+| W A S D | Laufen |
+| Shift | Schleichen, lautlos |
+| Strg (oder C) | Ducken |
+| Leertaste | Springen |
+| Maus links / rechts | Schießen / Zielfernrohr |
+| R | Nachladen |
+| B | Kaufmenü am Rundenanfang |
+| E | Sprengsatz legen, entschärfen, Waffe aufheben |
+| 1 bis 5, Q, Mausrad | Waffe wechseln |
+| G | Waffe ablegen |
+| Tab | Punkteliste |
+| Y / U | Chat an alle / ans Team |
+
+Alle Tasten lassen sich in den Einstellungen ändern.
+
+## Mehrspieler: was dahinter steckt
+
+GitHub Pages liefert nur Dateien aus, einen Spielserver gibt es nicht. Darum läuft das Spiel **im Browser des Hosts**, die anderen verbinden sich direkt mit ihm (WebRTC).
+
+- Der Host muss die Seite offen lassen. Geht er raus, ist die Partie vorbei.
+- Zum Verbinden vermittelt kurz ein öffentlicher Dienst (PeerJS, ersatzweise Nostr-Relays). Spieldaten laufen danach direkt zwischen den Rechnern.
+- **Datenschutz:** Bei einer Direktverbindung können Mitspieler technisch die IP-Adresse der Gegenseite sehen. Den Raum-Link also nur an Leute geben, denen du vertraust.
+- Firmennetze und manche Mobilfunknetze blockieren Direktverbindungen.
+
+## Selbst basteln
+
+Es gibt keinen Build-Schritt. Datei auf GitHub ändern, speichern, etwa eine Minute warten, Seite mit Strg+F5 neu laden.
+
+| Was | Wo |
+|---|---|
+| Waffenwerte, Preise | `src/core/weapons.js` |
+| Rundenzeit, Geld, Bombenzeit, Laufgefühl | `src/core/const.js` |
+| Tasten und Voreinstellungen | `src/core/settings.js` |
+| Aufbau der Map, Fahrpläne von Kränen und Paletten | `src/map/data.js` |
+| Verhalten der Bots | `src/game/bots.js` |
+| Menüs und Anzeige im Spiel | `src/ui/`, `css/` |
+
+Wie alles zusammenhängt, steht in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md). Lokal starten: `node tools/serve.mjs 8080`, dann http://localhost:8080 öffnen.
+
+## Lizenzen
+
+Modelle, Texturen und Klänge sind für dieses Projekt erzeugt. Fremde Bestandteile: [three.js](vendor/three/LICENSE) (MIT), [N8AO](vendor/n8ao/LICENSE) (CC0), [PeerJS](vendor/peerjs/LICENSE) (MIT), Schriften [B612](assets/fonts/LICENSE-b612.txt) und [Gidole](assets/fonts/LICENSE-gidole.txt) (OFL).
+
+Die Anlage ist frei erfunden. Das Projekt gehört zu keinem Hersteller von Lagertechnik und zu keinem anderen Spiel.

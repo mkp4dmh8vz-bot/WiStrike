@@ -4,14 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WiStrike</title>
-<style>
-  html,body{height:100%;margin:0}
-  body{display:grid;place-items:center;background:#14181c;color:#e9edf0;font:16px/1.5 system-ui,sans-serif}
-  main{text-align:center;padding:24px}
-  h1{font-size:clamp(40px,9vw,84px);letter-spacing:.02em;margin:0}
-  p{color:#a9b4bd;margin:8px 0 0}
-  .bar{height:14px;margin:26px auto 0;max-width:420px;background:repeating-linear-gradient(-45deg,#f2b705 0 14px,#14181c 14px 28px)}
-</style>
+<meta name="description" content="Taktik-Shooter im Browser: 5 gegen 5 in einer vollautomatischen Logistikanlage.">
+<meta name="theme-color" content="#cbd0cc">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/b612.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/gidole.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/hud.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/addons/",
+  "three/examples/jsm/": "./vendor/three/addons/",
+  "n8ao": "./vendor/n8ao/N8AO.js",
+  "postprocessing": "./vendor/n8ao/postprocessing-stub.js"
+} }
+</script>
 </head>
-<body><main><h1>WiStrike</h1><p>Die Anlage wird gerade aufgebaut.</p><div class="bar"></div></main></body>
+<body>
+<canvas id="game" hidden></canvas>
+<div id="ui"></div>
+<noscript><p style="padding:2rem">WiStrike braucht JavaScript.</p></noscript>
+<script type="module" src="src/main.js"></script>
+</body>
 </html>

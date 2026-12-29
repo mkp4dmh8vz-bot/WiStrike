@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>WiStrike Oberfläche (Test)</title>
+<link rel="stylesheet" href="../css/style.css"><link rel="stylesheet" href="../css/hud.css">
+<style>body.spiel{background:linear-gradient(180deg,#9aa5a8,#c4cbc9 45%,#7d878a 46%,#8f999b)}</style></head><body>
+<script type="module">
+// Testseite für Menüs und HUD mit erfundenen Spieldaten: ?show=menu|hud|buy|score|team|pause|settings|help
+import { createBus } from '../src/core/bus.js';
+import { loadSettings } from '../src/core/settings.js';
+import { createTestMap } from '../src/map/testmap.js';
+import { createMenu } from '../src/ui/menu.js';
+import { createHud } from '../src/ui/hud.js';
+import { createBuyMenu } from '../src/ui/buymenu.js';
+import { createScoreboard } from '../src/ui/score.js';
+const q = new URLSearchParams(location.search), show = q.get('show') || 'menu';
+let mapData = createTestMap();
+try { mapData = (await import('../src/map/data.js')).createMap(); } catch { /* echte Map fehlt noch */ }
+const bus = createBus(), settings = loadSettings(); settings.name ||= 'Chef';
+const root = document.body;
+const P = (id, name, team, k, a, d, o = {}) => ({ id, name, team, k, a, d, alive: true, bot: true, mvp: 0, money: 2400, ping: 0, x: -20 + id * 3, z: id % 2 ? 4 : -6, yaw: id, spotted: id === 7, hasBomb: false, ...o });
+const team = q.get('team') || 'a', phase = q.get('phase') || 'live';
+const view = { connected: true, mode: 'bomb', phase, timeLeft: +(q.get('time') || 83), round: 5, roundsToWin: 7, score: { a: 3, d: 1 }, winner: null,
+  me: { id: 1, name: settings.name, team, alive: !q.has('dead'), hp: +(q.get('hp') || 78), armor: 91, helmet: true, kit: false, money: 3650, weapon: q.get('w') || (team === 'a' ? 'kr762' : 'wr556'), mag: 23, reserve: 90,
+    slots: { 1: team === 'a' ? 'kr762' : 'wr556', 2: 'stapler50', 3: 'cutter', 4: ['he', 'flash', 'smoke'], 5: team === 'a' }, reload: null, spread: +(q.get('spread') || 0.6), zoom: +(q.get('zoom') || 0), flash: 0, place: 'Vorzone Nord', canBuy: show === 'buy' || phase === 'freeze', buyLeft: 14, site: null, hasBomb: true,
+    hint: q.has('hint') ? 'E halten: Sprengsatz legen' : null, progress: q.has('prog') ? { kind: 'plant', value: 0.6 } : null },
+  spectate: q.has('dead') ? { id: 3, name: 'Bot Kalle', team, hp: 54, weapon: 'kr762' } : null,
+  players: [P(1, settings.name, 'a', 9, 2, 3, { bot: false, ping: 0, mvp: 2 }), P(2, 'Bot Hubert', 'a', 5, 1, 4, { hasBomb: true }), P(3, 'Bot Kalle', 'a', 4, 3, 5), P(4, 'Bot Rita', 'a', 2, 2, 5, { alive: false }), P(5, 'Bot Uwe', 'a', 3, 0, 5),
+    P(6, 'Nachtschicht', 'd', 7, 1, 5, { bot: false, ping: 34 }), P(7, 'Bot Ingrid', 'd', 6, 1, 5), P(8, 'Bot Bernd', 'd', 4, 2, 5, { alive: false }), P(9, 'Bot Moni', 'd', 3, 1, 4, { alive: false }), P(10, 'Bot Eddi', 'd', 2, 4, 5)],
+  bomb: { state: phase === 'planted' ? 'planted' : 'carried', x: 0, y: 0, z: 0, site: 'B', left: 30 } };
+const client = { view, camera: { x: -14, y: 1.6, z: 0, yaw: -1.2, pitch: 0, fov: 90 }, cmd: { buy: (id) => bus.emit('buy', { ok: id !== 'hochregal338', item: id, reason: 'money' }), join() {} } };
+const menu = createMenu({ root, bus, settings, mapData, onHost() { menu.message('Raum wird geöffnet', 'info', 0.4); }, onJoin(c) { menu.message('Verbinde mit Raum ' + c, 'info'); }, onSolo() {}, onSettings() {} });
+menu.message('Grafik wird geladen', 'info', 0.43);
+if (['menu', 'settings', 'help'].includes(show)) { menu.show(q.get('code') || ''); if (show === 'settings') { menu.panel.show(); const t = q.get('tab'); if (t) [...document.querySelectorAll('.tabs button')].find((b) => b.textContent === t)?.click(); } if (show === 'help') [...document.querySelectorAll('.head button')][0].click(); }
+else {
+  menu.hide(); document.body.classList.add('spiel');
+  const hud = createHud({ root, bus, settings, mapData }), buy = createBuyMenu({ root, bus, settings }), sb = createScoreboard({ root });
+  const names = { 1: settings.name, 2: 'Bot Hubert', 6: 'Nachtschicht', 7: 'Bot Ingrid', 9: 'Bot Moni' }, teams = { 1: 'a', 2: 'a', 6: 'd', 7: 'd', 9: 'd' };
+  let last = performance.now();
+  const loop = (now) => { hud.update(client, now / 1000, Math.min(0.1, (now - last) / 1000)); last = now; buy.update(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+  setTimeout(() => {
+    bus.emit('kill', { victim: 9, attacker: 1, assist: null, weapon: 'kr762', head: true, names, teams });
+    bus.emit('kill', { victim: 2, attacker: 6, assist: 7, weapon: 'hochregal338', wall: true, names, teams });
+    bus.emit('kill', { victim: 7, attacker: null, weapon: 'crush', names, teams });
+    bus.emit('chat', { id: 2, name: 'Bot Hubert', team: 'a', text: 'Kran in Gasse 2 kommt zurück!', teamOnly: true });
+    bus.emit('join', { id: 6, name: 'Nachtschicht', bot: false });
+    if (q.has('end')) bus.emit('round', { phase: 'end', winner: 'd', reason: 'defuse' });
+    if (q.has('hurt')) bus.emit('hurt', { local: true, dmg: 40, attacker: 6, id: 1, dx: 1, dz: 0.2 });
+    if (q.has('hit')) bus.emit('hitmarker', { dmg: 40, part: 'chest', kill: false });
+    if (q.has('notice')) bus.emit('notice', { text: 'Der Sprengsatz liegt auf Platz B', kind: 'bombe', time: 30 });
+    if (show === 'buy') { buy.show(client); buy.digit(4); }
+    if (show === 'score') sb.show(view, 'Raum KX7PA');
+    if (show === 'team') { hud.hide(); menu.showTeams(client, () => {}, { code: 'KX7PA', link: 'https://beispiel/#KX7PA' }); }
+    if (show === 'pause') menu.showPause({ resume() {}, team() {}, leave() {}, room: { code: 'KX7PA', link: 'x' }, admin() {} });
+  }, 200);
+}
+window.bus = bus; window.client = client;
+setTimeout(() => { window.__ready = true; }, 900);
+</script></body></html>

@@ -37,3 +37,6 @@ export function rng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// Sichtfeld: Angaben im Spiel sind waagerecht bei 4:3 (üblich bei Taktik-Shootern), three.js braucht senkrecht.
+export const fovV = (h) => (2 * Math.atan(Math.tan((h * Math.PI) / 360) * 0.75) * 180) / Math.PI;
