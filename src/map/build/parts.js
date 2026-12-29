@@ -197,13 +197,12 @@ export const BUILD = {
   // ------------------------------------------------------------------ Lager
   rack(p, c) {
     const { x0, bay, bays, z0, z1, levels, pitch, base, open, station, id } = p, z = (z0 + z1) / 2, blue = id === 'R2N' || id === 'R3N';
-    c.chunks.geo.has('frame') || 0;
     for (let i = 0; i <= bays; i++) c.chunks.add('rackframe', (s) => { for (const q of [-1, 1]) { s.box(-0.045, 0, q * 0.66 - 0.035, 0.045, 23.2, q * 0.66 + 0.035, M.zink, 0, 'tb'); s.box(-0.08, 0, q * 0.66 - 0.07, 0.08, 0.012, q * 0.66 + 0.07, M.zink); } for (let y = 0.3, k = 0; y < 22.4; y += 1.15, k++) { s.beam([0, y, k % 2 ? 0.63 : -0.63], [0, y + 1.15, k % 2 ? -0.63 : 0.63], 0.03, 0.03, M.zink); } }, x0 + i * bay, 0, z);
     for (let b = 0; b < bays; b++) for (let l = 0; l < levels; l++) {
       if (l === 0 && (open.includes(b) || station.includes(b))) continue;
       c.chunks.add(blue ? 'beamB' : 'beamO', (s) => { for (const q of [-1, 1]) s.box(-1.35, -0.13, q * 0.66 - 0.025, 1.35, 0, q * 0.66 + 0.025, blue ? M.blau : M.orange, 0, 'ew'); }, x0 + (b + 0.5) * bay, base + l * pitch, z);
     }
-    p.cells.forEach(([x, y, zz, load, flip], i) => { const fine = y < 4; c.chunks.add(`pal${fine ? 'f' : 'g'}|${load}`, (s) => fullPallet(s, load, c.atlas, fine), x, y, zz, flip ? 3 : 1); });
+    p.cells.forEach(([x, y, zz, load, flip], i) => { const fine = y < 4; c.chunks.add(`pal${fine ? 'r' : 'g'}|${load}`, (s) => fullPallet(s, load, c.atlas, fine), x, y, zz, flip ? 3 : 1); if (fine) c.chunks.simple(`palr|${load}`, `palg|${load}`, (s) => fullPallet(s, load, c.atlas, false)); });
     // Rammschutz unten an den Gassenecken
     for (const b of [...open]) { const s = c.chunks.own(x0 + b * bay, z), f = p.side < 0 ? z1 : z0; for (const x of [x0 + b * bay, x0 + (b + 1) * bay]) s.box(x - 0.09, 0, f - 0.09, x + 0.09, 0.42, f + 0.09, M.gelb, 0.02); }
   },

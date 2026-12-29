@@ -123,25 +123,29 @@ function SIGN(o) { const k = `${o.e ?? 0}|${o.r ?? 0}|${o.m ?? 0}|${o.c ?? ''}`;
 
 // Statische Teile nach Hallenfeldern bündeln: je Feld ein BatchedMesh, also ein Zeichenaufruf
 export class Chunks {
-  constructor(cx = 24, cz = 20) { this.cx = cx; this.cz = cz; this.cells = new Map(); this.geo = new Map(); }
+  constructor(cx = 24, cz = 20) { this.cx = cx; this.cz = cz; this.cells = new Map(); this.geo = new Map(); this.low = new Map(); }
   cell(x, z) { const k = `${Math.floor((x + 60) / this.cx)},${Math.floor((z + 40) / this.cz)}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { own: new Shape(), list: [] }); return c; }
   // Wiederholteil: key benennt die Form, fn baut sie beim ersten Mal
   add(key, fn, x, y, z, r = 0) {
     if (!this.geo.has(key)) { const s = new Shape(); fn(s); this.geo.set(key, s.geometry()); }
     this.cell(x, z).list.push([key, x, y, z, r]);
   }
+  // Einfachere Ersatzform für die Stufe „niedrig“
+  simple(key, lowKey, fn) { if (this.low.has(key)) return; if (!this.geo.has(lowKey)) { const s = new Shape(); fn(s); this.geo.set(lowKey, s.geometry()); } this.low.set(key, lowKey); }
   // Einzelstück in Hallenkoordinaten
   own(x, z) { return this.cell(x, z).own; }
   build(scene, material) {
     const out = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
     for (const { own, list } of this.cells.values()) {
-      const used = new Map(list.map((l) => [l[0], this.geo.get(l[0])])); if (!own.empty) used.set('#', own.geometry());
+      const used = new Map(list.map((l) => [l[0], this.geo.get(l[0])])); if (!own.empty) used.set('#', own.geometry()); for (const k of [...used.keys()]) if (this.low.has(k)) used.set(this.low.get(k), this.geo.get(this.low.get(k)));
       let v = 0, i = 0; for (const g of used.values()) { v += g.attributes.position.count; i += g.index.count; }
       if (!v) continue;
       const b = new THREE.BatchedMesh(list.length + 1, v, i, material); b.perObjectFrustumCulled = false; b.sortObjects = false;
       const ids = new Map(); for (const [k, g] of used) ids.set(k, b.addGeometry(g));
       if (ids.has('#')) b.addInstance(ids.get('#'));
-      for (const [k, x, y, z, r] of list) b.setMatrixAt(b.addInstance(ids.get(k)), m.compose(p.set(x, y, z), q.setFromAxisAngle(Y, (r * Math.PI) / 2), one));
+      const swap = [];
+      for (const [k, x, y, z, r] of list) { const id = b.addInstance(ids.get(k)); b.setMatrixAt(id, m.compose(p.set(x, y, z), q.setFromAxisAngle(Y, (r * Math.PI) / 2), one)); if (this.low.has(k)) swap.push([id, ids.get(k), ids.get(this.low.get(k))]); }
+      b.userData.simplify = (low) => { for (const [id, fine, coarse] of swap) b.setGeometryIdAt(id, low ? coarse : fine); };
       b.castShadow = b.receiveShadow = true; b.matrixAutoUpdate = false; b.computeBoundingSphere(); scene.add(b); out.push(b);
     }
     return out;
