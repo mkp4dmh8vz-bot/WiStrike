@@ -1,14 +1,17 @@
 // Spielt Bot-Partien im Zeitraffer und gibt eine Statistik aus.
-//   node tools/game/sim.mjs [--map test|echt] [--runden 20] [--stufe 1] [--siege 7] [--dm] [--still]
+//   node tools/game/sim.mjs [--map test|echt] [--runden 20] [--stufe 1] [--siege 7] [--saat 1] [--dm] [--still]
+// Gleiche Saat = gleiche Partie, so lässt sich ein Fehler genau wiederholen.
 // Lange Läufe bitte über tools/heavy.sh starten.
 import { existsSync, readFileSync } from 'node:fs';
 import { World } from '../../src/engine/world.js';
 import { buildNav, navFromJSON } from '../../src/engine/nav.js';
 import { GameServer } from '../../src/game/server.js';
+import { rng } from '../../src/core/mathx.js';
 import { clockedLoopback } from '../../tests/game/helpers.mjs';
 
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const which = opt('map', 'test'), wanted = +opt('runden', 20), level = +opt('stufe', 1), wins = +opt('siege', 7), quiet = args.includes('--still'), dm = args.includes('--dm');
+Math.random = rng(+opt('saat', 1));
 const file = (p) => new URL('../../' + p, import.meta.url);
 const mapData = which === 'test' ? (await import(file('src/map/testmap.js'))).createTestMap() : (await import(file('src/map/data.js'))).createMap();
 

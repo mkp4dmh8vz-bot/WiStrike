@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>WiStrike: Tonprüfung</title></head>
+<body><pre id="out">läuft …</pre>
+<script type="module">
+// Prüft die Audio-Engine: alle Ereignisse einmal live, dann ein Beispielgefecht im OfflineAudioContext mit Pegelmessung.
+// Aufruf: tools/heavy.sh node tools/shot.mjs tests/audio/engine.html bild.png --ready --log --eval "window.__result"
+import { createBus } from '../../src/core/bus.js';
+import { WEAPONS } from '../../src/core/weapons.js';
+import { SURFACE_LIST, RULES } from '../../src/core/const.js';
+import { createTestMap } from '../../src/map/testmap.js';
+import { createAudio } from '../../src/audio/index.js';
+
+const problems = [], warn = console.warn, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+console.warn = (...a) => { problems.push(a.map(String).join(' ').slice(0, 200)); warn(...a); };
+addEventListener('error', (e) => problems.push(`error ${e.message}`));
+addEventListener('unhandledrejection', (e) => problems.push(`promise ${e.reason?.message || e.reason}`));
+
+async function setup() {
+  // Echte Map und Engine, wenn vorhanden, sonst Testhalle und eine kleine Attrappe
+  let mapData = createTestMap(), world = null, used = 'testmap';
+  try { const m = await import('../../src/map/data.js'); mapData = m.createMap(); used = 'data.js'; } catch { /* noch nicht fertig */ }
+  try { const e = await import('../../src/engine/world.js'); world = new e.World(mapData); used += ' + World'; } catch {
+    const box = (o, d, max) => { let b = null; for (const c of mapData.colliders) { if (c.sight === false || c.clip) continue; let t0 = 0, t1 = max; for (const [i, k] of ['x', 'y', 'z'].entries()) { const a = (c.min[i] - o[k]) / d[k], z = (c.max[i] - o[k]) / d[k]; t0 = Math.max(t0, Math.min(a, z)); t1 = Math.min(t1, Math.max(a, z)); } if (t0 < t1 && (!b || t0 < b.dist)) b = { dist: t0 }; } return b; };
+    world = { setTime() {}, raycast: box, ground: () => ({ y: 0, mat: 'concrete' }), mover: () => null }; used += ' + Attrappe';
+  }
+  return { mapData, world, used };
+}
+
+// Jedes Ereignis aus Abschnitt 9, auch mit fehlenden Feldern
+function everything(emit) {
+  const p = { x: 3, y: 1.4, z: -4 }, d = [{ x: 0, y: 0, z: 1 }];
+  for (const weapon of Object.keys(WEAPONS)) for (const local of [true, false]) {
+    emit('draw', { id: local ? 1 : 2, local, weapon, ...p }); emit('dryfire', { id: 1, local, weapon, ...p }); emit('bolt', { id: 1, local, weapon, ...p }); emit('pickup', { id: 1, local, weapon, ...p });
+    if (WEAPONS[weapon].mag) emit('shot', { id: local ? 1 : 2, local, weapon, ...p, dirs: d, impacts: SURFACE_LIST.map((mat, i) => ({ x: i - 5, y: 1, z: 8, nx: 0, ny: 0, nz: -1, mat, moverId: -1, exit: i % 2 === 1 })) });
+    for (const phase of ['start', 'magout', 'magin', 'bolt', 'shell', 'end', 'cancel']) emit('reload', { id: 1, local, weapon, phase, ...p });
+  }
+  for (const mat of [...SURFACE_LIST, 'ladder', undefined]) for (const local of [true, false]) {
+    emit('footstep', { id: 3, local, mat, loud: 1, ...p }); emit('jump', { id: 3, local, mat, speed: 5, ...p }); emit('land', { id: 3, local, mat, speed: 9, ...p });
+    emit('bounce', { gid: 1, type: 'he', mat, speed: 6, ...p }); emit('melee', { id: 3, local, heavy: true, hit: 'world', mat, ...p }); emit('melee', { id: 3, local, heavy: false, hit: 'player', ...p });
+  }
+  for (const part of ['head', 'chest', 'stomach', 'arms', 'legs', null]) for (const armor of [true, false]) for (const local of [true, false]) emit('hurt', { id: 4, local, attacker: 2, dmg: 40, hp: 60, part, armor, ...p, dx: 0, dy: 0, dz: 1 });
+  for (const kill of [true, false]) for (const part of ['head', 'chest']) emit('hitmarker', { dmg: 30, part, kill });
+  emit('kill', { victim: 4, attacker: 1, weapon: 'kr762', ...p }); emit('spawn', { id: 1, local: true, team: 'a', ...p }); emit('crush', { id: 4, local: false, ...p }); emit('pin', { id: 2, local: false, ...p });
+  for (const type of ['he', 'flash', 'smoke', 'fire']) { emit('throw', { id: 2, local: false, gid: type, type, ...p }); emit('explode', { gid: type, type, ...p, radius: 4, duration: 3 }); emit('effectend', { gid: type, type }); }
+  emit('flash', { amount: 0.8, duration: 1 });
+  for (const state of ['plantstart', 'plantstop', 'planted', 'beep', 'defusestart', 'defusestop', 'defused', 'explode', 'pickup', 'drop']) emit('bomb', { state, id: 2, site: 'A', ...p });
+  for (const phase of ['warmup', 'freeze', 'live', 'planted', 'end', 'matchend']) emit('round', { phase, round: 1, winner: 'a', reason: 'time', score: { a: 1, d: 0 } });
+  for (const ok of [true, false]) emit('buy', { ok, item: 'kr762' });
+  for (const level of [0, 1, 2]) emit('zoom', { level, weapon: 'komm308' });
+  for (const kind of ['hover', 'click', 'open', 'close', 'deny']) emit('ui', { kind });
+  for (const kind of ['info', 'gut', 'schlecht', 'bombe']) emit('notice', { text: 'x', kind, time: 1 });
+  emit('chat', { id: 1, text: 'x' }); emit('join', { id: 5 }); emit('leave', { id: 5 });
+  // Leere und kaputte Nutzlasten dürfen nichts umwerfen
+  for (const t of ['shot', 'melee', 'dryfire', 'draw', 'reload', 'bolt', 'zoom', 'footstep', 'jump', 'land', 'hurt', 'hitmarker', 'kill', 'spawn', 'throw', 'bounce', 'explode', 'effectend', 'flash', 'bomb', 'round', 'buy', 'pickup', 'crush', 'chat', 'notice', 'join', 'leave', 'ui']) { emit(t, {}); emit(t, undefined); emit(t, { x: NaN, y: null, z: 'x', weapon: 'gibtsnicht', mat: 'gibtsnicht' }); }
+}
+
+async function live() {
+  const { mapData, world, used } = await setup(), bus = createBus();
+  let progress = 0;
+  const audio = createAudio({ bus, mapData, world, settings: { vol: { master: 0.8, effects: 1, ambience: 0.7, ui: 0.8, voice: 0.9 } }, onProgress: (f) => { progress = f; } });
+  everything((t, e) => bus.emit(t, e));              // vor dem ersten Klick: muss still und fehlerfrei bleiben
+  audio.update({ t: 1, dt: 0.016, x: 0, y: 1.6, z: 0, yaw: 0, pitch: 0, alive: true, flash: 0 });
+  const before = audio.context;
+  const t0 = performance.now(); await audio.load(); const loadMs = Math.round(performance.now() - t0);
+  audio.unlock();
+  let most = 0, cost = 0, frames = 0;
+  const run = async (sec) => { for (let i = 0; i < sec * 30; i++) { const t = 100 + performance.now() / 1000; world.setTime?.(t); const a = performance.now(); audio.update({ t, dt: 0.033, x: Math.sin(t) * 8, y: 1.6, z: Math.cos(t) * 6, yaw: t, pitch: 0.1, alive: true, flash: 0 }); cost += performance.now() - a; frames++; most = Math.max(most, audio.stats().voices); await wait(33); } };
+  await run(1);
+  everything((t, e) => bus.emit(t, e)); await run(1.5);
+  audio.setVolumes({ master: 0.5, effects: 0.5, ambience: 0.5, ui: 0.5, voice: 0.5 });
+  audio.play('ui_click'); audio.play('hit_metal', { x: 2, y: 1, z: 3, gain: 0.5, rate: 1.2 }); audio.play('gibtsnicht'); await run(0.5);
+  const s = audio.stats(); audio.stopAll(); await wait(200); audio.dispose();
+  return { used, stummVorKlick: before === null, progress, loadMs, meisteStimmen: most, msJeBild: +(cost / frames).toFixed(3), ...s };
+}
+
+// Beispielgefecht: 20 s offline gerechnet mit genau derselben Engine
+async function battle() {
+  const { mapData, world } = await setup(), bus = createBus(), sec = 20, rate = 48000;
+  const ctx = new OfflineAudioContext(2, sec * rate, rate);
+  const audio = createAudio({ bus, mapData, world, settings: {}, context: ctx });
+  await audio.load(); audio.unlock();
+  const at = [], on = (t, type, e) => at.push([t, type, e]);
+  const ear = { x: -11, y: 1.63, z: 0 }, foe = { x: -2, y: 1.4, z: -6 }, far = { x: 45, y: 1.4, z: 0 };
+  const dir = (a, b) => { const v = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, l = Math.hypot(v.x, v.y, v.z); return { x: v.x / l, y: v.y / l, z: v.z / l }; };
+  on(0.1, 'spawn', { id: 1, local: true, team: 'd' }); on(2, 'round', { phase: 'live' });
+  for (let i = 0; i < 10; i++) on(3 + i * 0.33, 'footstep', { id: 2, mat: ['concrete', 'grating', 'roller'][i % 3], loud: 1, x: -2 - i, y: 0, z: -9 + i });
+  for (let i = 0; i < 12; i++) on(7 + i * 0.1, 'shot', { id: 2, weapon: 'kr762', ...foe, dirs: [dir(foe, ear)], impacts: [{ x: -14, y: 1.8, z: 2, nx: 1, ny: 0, nz: 0, mat: 'metal' }] });
+  for (let i = 0; i < 14; i++) on(8.6 + i * 0.09, 'shot', { id: 1, local: true, weapon: 'wr556', ...ear, dirs: [dir(ear, foe)], impacts: [{ ...foe, nx: 0, ny: 0, nz: 1, mat: 'concrete' }] });
+  on(9.8, 'hitmarker', { dmg: 90, part: 'head', kill: true }); on(9.8, 'kill', { ...foe });
+  for (let i = 0; i < 6; i++) on(10.6 + i * 0.1, 'shot', { id: 3, weapon: 'kr545', ...far, dirs: [{ x: 0, y: 0, z: 1 }], impacts: [] });
+  on(12, 'shot', { id: 1, local: true, weapon: 'hochregal338', ...ear, dirs: [dir(ear, far)], impacts: [] });
+  on(14, 'explode', { gid: 9, type: 'he', x: -6, y: 0, z: -3, radius: 9 }); on(16.5, 'bomb', { state: 'explode', x: 10, y: 0, z: -4 });
+  at.sort((a, b) => a[0] - b[0]);
+  let k = 0;
+  for (let f = 1; f < sec * 30 - 1; f++) {
+    const t = f / 30;
+    ctx.suspend(t).then(() => {
+      world.setTime?.(500 + t);
+      audio.update({ t: 500 + t, dt: 1 / 30, ...ear, yaw: -Math.PI / 2, pitch: 0, alive: true, flash: 0 });
+      while (k < at.length && at[k][0] <= t) { const [, type, e] = at[k++]; bus.emit(type, e); }
+      ctx.resume();
+    });
+  }
+  const buf = await ctx.startRendering(), ch = [buf.getChannelData(0), buf.getChannelData(1)], seconds = [];
+  let peak = 0, clipped = 0, nan = 0;
+  for (let s = 0; s < sec; s++) {
+    let sum = 0, p = 0;
+    for (const c of ch) for (let i = s * rate; i < (s + 1) * rate; i++) { const v = Math.abs(c[i]); if (!(v >= 0)) nan++; if (v > p) p = v; if (v > 0.891) clipped++; sum += v * v; }
+    peak = Math.max(peak, p); seconds.push([+(10 * Math.log10(sum / 2 / rate + 1e-12)).toFixed(1), +(20 * Math.log10(p + 1e-9)).toFixed(1)]);
+  }
+  return { spitzeDb: +(20 * Math.log10(peak)).toFixed(2), ueberMinus1: clipped, nan, sekundenRmsUndSpitze: seconds, ereignisse: k };
+}
+
+const result = {};
+try { result.live = await live(); } catch (e) { problems.push(`live: ${e.stack}`); }
+try { result.gefecht = await battle(); } catch (e) { problems.push(`gefecht: ${e.stack}`); }
+result.probleme = problems;
+result.ok = !problems.length && result.live?.stummVorKlick && !result.live.missing.length && result.gefecht?.spitzeDb <= -1 && !result.gefecht.nan;
+window.__result = result;
+document.getElementById('out').textContent = JSON.stringify(result, null, 1);
+window.__ready = true;
+</script></body></html>

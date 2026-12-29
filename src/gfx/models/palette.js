@@ -67,6 +67,10 @@ export const PALETTE = [
   P('boot', 0x2a2521, 0.0, 0.62, 2, 1.0, 2, 0.30),
   P('thread', 0xc9ccd0, 0.0, 0.70, 0, 0.0, 0, 0.0),
   P('eye', 0x101014, 0.0, 0.10, 0, 0.0, 0, 0.0),
+  P('seam_a', 0x7a0f15, 0.0, 0.80, 0, 0.0, 0, 0.0),
+  P('seam_d', 0x3d5288, 0.0, 0.80, 0, 0.0, 0, 0.0),
+  P('jacket_a', 0x3a352e, 0.0, 0.92, 4, 1.0, 0, 0.0),
+  P('rig_a', 0x27241f, 0.0, 0.90, 4, 1.0, 0, 0.0),
 ];
 
 export const MAT = Object.fromEntries(PALETTE.map((p, i) => [p.name, i]));

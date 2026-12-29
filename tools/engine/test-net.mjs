@@ -9,11 +9,12 @@ const here = path.dirname(fileURLToPath(import.meta.url)), req = createRequire(i
 const { chromium } = req('playwright'), { PeerServer } = reqPeer('peer');
 const web = 21000 + Math.floor(Math.random() * 9000), sig = web + 10000;
 const srv = spawn(process.execPath, [path.join(here, '../serve.mjs'), web], { stdio: 'pipe' }); await new Promise((r) => srv.stdout.once('data', r));
-const peer = PeerServer({ port: sig, path: '/' });
+process.on('exit', () => srv.kill());
+const peer = PeerServer({ port: sig, path: '/', host: '127.0.0.1' });
 const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
 let bad = 0; const check = (name, ok, info = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FEHLER'} ${name} ${info}`); };
-const url = `http://localhost:${web}/index.html?vermittler=ws://localhost:${sig}/peerjs&ice=aus`;
-const open = async () => { const p = await (await browser.newContext()).newPage(); p.on('pageerror', (e) => console.log('[seite]', e.message)); p.on('console', (m) => { if (m.type() === 'error') console.log('[konsole]', m.text()); }); await p.goto(url); return p; };
+const url = `http://localhost:${web}/leer.html?vermittler=ws://localhost:${sig}/peerjs&ice=aus`;
+const open = async () => { const p = await (await browser.newContext()).newPage(); p.on('pageerror', (e) => console.log('[seite]', e.message)); p.on('console', (m) => { if (m.type() === 'error') console.log('[konsole]', m.text()); }); await p.route('**/leer.html*', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Test</title><body style="height:500px">' })); await p.goto(url); return p; };
 try {
   const A = await open(), B = await open();
   const code = await A.evaluate(async () => {
@@ -50,7 +51,7 @@ try {
   // Eingabe im echten Browser
   await B.evaluate(async () => { const { Input } = await import('/src/engine/input.js'), { DEFAULTS } = await import('/src/core/settings.js'); window.I = new Input({ element: document.body, settings: structuredClone(DEFAULTS) }); window.stopped = {}; window.addEventListener('keydown', (e) => { stopped[(e.ctrlKey ? 'Strg+' : '') + e.code] = e.defaultPrevented; }); });
   await B.keyboard.down('w'); await B.keyboard.down('Control'); for (const k of ['s', 'd', 'f', 'g', 'p', 'r', 'u']) await B.keyboard.press(k);
-  const i1 = await B.evaluate(() => { const o = I.poll(); return { f: o.forward, c: o.crouch, rel: o.pressed.has('reload'), s: Object.entries(stopped).filter(([k]) => k !== 'ControlLeft').every(([, v]) => v), n: Object.keys(stopped).length }; });
+  const i1 = await B.evaluate(() => { const o = I.poll(), reload = o.pressed.has('reload'); I.poll(); return { f: o.forward, c: o.crouch, rel: reload, s: Object.entries(stopped).filter(([k]) => k !== 'ControlLeft').every(([, v]) => v), n: Object.keys(stopped).length }; });
   await B.evaluate(() => window.dispatchEvent(new Event('blur'))); const i2 = await B.evaluate(() => { const o = I.poll(); return [o.forward, o.crouch, o.released.has('forward')]; }); await B.keyboard.up('w'); await B.keyboard.up('Control');
   check('Eingabe: Tasten, Kürzel abgefangen, Loslassen bei Fokusverlust', i1.f === 1 && i1.c && i1.rel && i1.s && i1.n >= 8 && i2[0] === 0 && !i2[1] && i2[2], JSON.stringify([i1, i2]));
   await B.mouse.click(200, 200); const lock = await B.evaluate(() => I.lock()); await B.waitForTimeout(200); await B.mouse.move(300, 200); await B.mouse.move(400, 180); const m = await B.evaluate(() => { const o = I.poll(); return [I.locked, o.dx, o.dy]; });

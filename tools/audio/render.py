@@ -8,6 +8,8 @@ import json
 import subprocess
 import sys
 import time
+
+sys.dont_write_bytecode = True
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent

@@ -304,7 +304,7 @@ export function createAudio({ bus, mapData = {}, world = null, settings = {}, on
 
   function start(c) {
     ctx = c;
-    mixer = createMixer(ctx, (name) => bank.get(name)?.buffer || null);
+    mixer = createMixer(ctx, (name) => bank.get(name));
     voices = createVoices({ ctx, mixer, bank, getWorld: () => world });
     plant = createEmitters({ ctx, voices, mapData: mapData || {}, getWorld: () => world });
     mixer.setVolumes(volumes);

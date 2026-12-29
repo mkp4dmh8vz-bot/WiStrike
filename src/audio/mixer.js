@@ -6,10 +6,12 @@
 import { ROOM } from './table.js';
 
 const GROUPS = ['effects', 'ambience', 'ui', 'voice'];
-const LIMIT = { threshold: -9, ratio: 16 };
+const LIMIT = { threshold: -6, ratio: 16 };
+const WORLD = 0.72;                    // Spielwelt etwas zurücknehmen, damit der Begrenzer nur Spitzen fängt
 const db = (x) => 10 ** (x / 20);
 
-export function createMixer(ctx, getBuffer) {
+// getSound(name) liefert { buffer, gain } aus dem Klangspeicher oder null
+export function createMixer(ctx, getSound) {
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
   const glide = (param, value, time = 0.05) => param.setTargetAtTime(value, ctx.currentTime, time);
 
@@ -36,7 +38,7 @@ export function createMixer(ctx, getBuffer) {
   const muffle = ctx.createBiquadFilter();
   muffle.type = 'lowpass'; muffle.frequency.value = 20000; muffle.Q.value = 0.4;
   muffle.connect(muffleGain);
-  const world = gain(1, muffle);
+  const world = gain(WORLD, muffle);
 
   const group = { effects: gain(1, world), ambience: null, ui: gain(1, master), voice: gain(1, master) };
   const duck = gain(1, world);                       // Anlage tritt für Schüsse und Schritte zurück
@@ -49,12 +51,12 @@ export function createMixer(ctx, getBuffer) {
   let room = null, dryRoom = null;
   function roomNode(name) {
     if (rooms[name]) return rooms[name];
-    const buffer = getBuffer(`ir_${name}`);
-    if (!buffer) return null;
+    const ir = getSound(`ir_${name}`);
+    if (!ir) return null;
     const conv = ctx.createConvolver();
     conv.normalize = false;
-    conv.buffer = buffer;
-    const input = gain(0, conv), out = gain(1, world);
+    conv.buffer = ir.buffer;
+    const input = gain(0, conv), out = gain(ir.gain, world);
     conv.connect(out);
     return (rooms[name] = { input, conv, out, live: false, off: 0 });
   }
@@ -70,11 +72,11 @@ export function createMixer(ctx, getBuffer) {
     glide(r.input.gain, ROOM[name]?.wet ?? 0.8, time);
   }
 
-  // Dämpfer: amount 0..1, klingt über time Sekunden ab
-  let hush = 0, hushUntil = 0, hushTime = 1, floor = 0;
+  // Dämpfer: amount 0..1, klingt über time Sekunden ab. amount 0 hebt ihn sofort auf.
+  let hush = 0, hushUntil = 0, hushTime = 1;
   function dampen(amount, time) {
     const now = ctx.currentTime, left = hushUntil > now ? hush * ((hushUntil - now) / hushTime) : 0;
-    if (amount < left) return;
+    if (amount > 0 && amount < left) return;
     hush = Math.min(1, amount); hushTime = Math.max(0.1, time); hushUntil = now + hushTime;
   }
 
@@ -89,14 +91,14 @@ export function createMixer(ctx, getBuffer) {
   let lastF = 20000, lastG = 1, ducked = false;
   function update(flash) {
     const now = ctx.currentTime;
-    if (dryRoom && getBuffer(`ir_${dryRoom}`)) { const n = dryRoom; room = null; setRoom(n); }
+    if (dryRoom && getSound(`ir_${dryRoom}`)) { const n = dryRoom; room = null; setRoom(n); }
     for (const k of Object.keys(rooms)) {
       const r = rooms[k];
       if (r.off && now > r.off) { send.effects.disconnect(r.input); send.ambience.disconnect(r.input); r.live = false; r.off = 0; }
     }
     if (now > duckUntil) { if (ducked) { glide(duck.gain, 1, 0.5); ducked = false; } } else ducked = true;
     const u = hushUntil > now ? (hushUntil - now) / hushTime : 0;
-    const h = Math.max(hush * Math.min(1, u * 1.5), floor, (flash || 0) * 0.85);
+    const h = Math.max(hush * Math.min(1, u * 1.5), (flash || 0) * 0.85);
     const f = 20000 * (0.02 ** h), g = 1 - 0.62 * h;
     if (Math.abs(f - lastF) > lastF * 0.02) { glide(muffle.frequency, f, h > 0.5 ? 0.015 : 0.08); lastF = f; }
     if (Math.abs(g - lastG) > 0.01) { glide(muffleGain.gain, g, h > 0.5 ? 0.015 : 0.08); lastG = g; }
@@ -110,5 +112,5 @@ export function createMixer(ctx, getBuffer) {
     glide(send.ambience.gain, v('ambience', 1) ** 1.4, 0.03);
   }
 
-  return { group, send, ear, setRoom, dampen, duckAmbience, update, setVolumes, setFloor(v) { floor = v; }, get room() { return room; }, master };
+  return { group, send, ear, setRoom, dampen, duckAmbience, update, setVolumes, get room() { return room; }, master };
 }
