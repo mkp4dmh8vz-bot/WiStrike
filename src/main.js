@@ -120,7 +120,7 @@ async function start(kind, code) {
       const world = new E.World(mapData);
       const nav = await loadNav(world);
       s.server = new E.GameServer({ mapData, world, nav, transport: hostSide, options: { mode: m.mode, roundsToWin: m.roundsToWin, bots: m.bots, botLevel: m.botLevel, friendlyFire: false } });
-      s.ticker = E.createTicker(64, (dt) => { try { s.server.tick(dt); } catch (e) { console.error('[server]', e); } });
+      s.ticker = E.createTicker(64, (dt) => { try { part('server', () => s.server.tick(dt)); } catch (e) { console.error('[server]', e); } });
       s.ticker.start();
     }
     const { createScene } = await import('./scene.js');
@@ -233,37 +233,54 @@ function applySettings(what) {
 }
 
 // ------------------------------------------------------------------ Bildschleife
-let last = 0, slow = 0;
+let last = 0;
+const mess = params.has('messen') ? {} : null;                 // ?messen sammelt Rechenzeiten je Teil
+const part = mess ? (n, f) => { const t = performance.now(); f(); const d = performance.now() - t, m = (mess[n] ||= { n: 0, sum: 0, max: 0 }); m.n++; m.sum += d; m.max = Math.max(m.max, d); } : (n, f) => f();
 function frame(now) {
   if (!running || !session?.client) return;
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, Math.max(0.0005, (now - last) / 1000)); last = now;
   const s = session, c = s.client;
   try {
-    c.update(dt);
+    part('spiel', () => c.update(dt));
     const t = s.transport.now(), cam = c.camera, v = c.view;
-    s.scene.update(c, t, dt);
-    visual.update(t, dt, cam);
-    audio.world?.setTime(t);
-    audio.update({ t, dt, x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch, alive: v.me.alive, flash: v.me.flash });
-    hud.update(c, t, dt); buy.update(); score.update(v, room() ? `Raum ${room().code}` : 'Allein gegen Bots');
+    part('szene', () => s.scene.update(c, t, dt));
+    part('halle', () => visual.update(t, dt, cam));
+    part('ton', () => { audio.world?.setTime(t);
+    audio.update({ t, dt, x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch, alive: v.me.alive, flash: v.me.flash }); });
+    part('hud', () => { hud.update(c, t, dt); buy.update(); score.update(v, room() ? `Raum ${room().code}` : 'Allein gegen Bots'); });
     if (v.phase === 'matchend' && score.el.hidden) score.show(v, 'Die nächste Partie startet gleich.');
     else if (v.phase !== 'matchend' && s.endBoard) score.hide();
     s.endBoard = v.phase === 'matchend';
-    gfx.render(dt);
+    part('bild', () => gfx.render(dt));
     s.frames = (s.frames || 0) + 1; if (s.frames === 3) window.__ready = true;
   } catch (e) { if (!s.err) { s.err = 1; console.error('[bild]', e); } }
-  // Bei "Automatisch" herunterschalten, wenn es dauerhaft ruckelt
-  if (settings.quality === 'auto' && !params.has('q') && document.hasFocus()) {
-    slow = dt > 1 / 42 ? slow + dt : Math.max(0, slow - dt * 2);
-    if (slow > 5 && gfx.quality !== 'niedrig') { slow = 0; const q = gfx.quality === 'hoch' ? 'mittel' : 'niedrig'; gfx.setQuality(q); visual.setQuality?.(q); bus.emit('notice', { text: `Grafik auf „${q}“ gestellt, damit es flüssig läuft`, kind: 'info', time: 4 }); }
-  }
+  smoothPlay(dt);
+}
+
+// Flüssig bleiben: Fällt die Bildrate, sinkt zuerst die Auflösung in Stufen. Reicht das bei „Automatisch“ nicht,
+// geht die Grafikstufe eins runter. Läuft es lange gut, wird die Auflösung wieder angehoben.
+const STEPS = [1, 0.85, 0.72, 0.61, 0.52];
+const smooth = { t: 0, n: 0, step: 0, good: 0, hold: 0 };
+function smoothPlay(dt) {
+  if (!document.hasFocus() || !gfx.setScale) { smooth.t = smooth.n = 0; return; }
+  smooth.t += dt; smooth.n++; smooth.hold = Math.max(0, smooth.hold - dt);
+  if (smooth.t < 1.5) return;
+  const fps = smooth.n / smooth.t; smooth.t = smooth.n = 0;
+  if (!settings.dynRes && smooth.step) { smooth.step = 0; gfx.setScale(1); }
+  if (fps < 50) {
+    if (settings.dynRes && smooth.step < STEPS.length - 1) { if (smooth.good > 0) smooth.hold = 60; smooth.good = 0; gfx.setScale(STEPS[++smooth.step]); return; }
+    if (settings.quality === 'auto' && !params.has('q') && fps < 45 && gfx.quality !== 'niedrig' && (smooth.bad = (smooth.bad || 0) + 1) >= 3) {
+      const q = gfx.quality === 'hoch' ? 'mittel' : 'niedrig'; smooth.bad = 0; smooth.step = 1; gfx.setQuality(q); visual.setQuality?.(q); gfx.setScale(STEPS[1]);
+      bus.emit('notice', { text: `Grafik auf „${q}“ gestellt, damit es flüssig läuft`, kind: 'info', time: 4 });
+    }
+  } else if (fps > 57 && smooth.step > 0 && !smooth.hold) { smooth.good += 1.5; if (smooth.good >= 12) { smooth.good = 0.1; gfx.setScale(STEPS[--smooth.step]); } }
 }
 
 // ------------------------------------------------------------------ Los
 menu.show((location.hash.match(/^#([A-Za-z0-9]{5})$/)?.[1] || '').toUpperCase());
 menu.message('Anlage wird geladen', 'info', 0.01);
 addEventListener('hashchange', () => { const c = location.hash.slice(1).toUpperCase(); if (!session && c.length === 5) menu.show(c); });
-window.__ws = { get session() { return session; }, get gfx() { return gfx; }, get visual() { return visual; }, bus, settings, mapData, start, end };
+window.__ws = { mess, get session() { return session; }, get gfx() { return gfx; }, get visual() { return visual; }, bus, settings, mapData, start, end };
 // Schnellstart für Tests: ?solo=a
 if (params.has('solo')) { settings.name ||= 'Tester'; start('solo').then(() => { menu.hideTeams(); session.client.cmd.join(params.get('solo') || 'auto'); session.joined = true; }); }

@@ -6,7 +6,7 @@ import { shared, zoneAt, zoneCount, setZones } from './shade.js';
 const LEVEL = {
   niedrig: { ratio: 1, shadow: 0, range: 0 },
   mittel: { ratio: 1.25, shadow: 1024, range: 24 },
-  hoch: { ratio: 2, shadow: 2048, range: 30 },
+  hoch: { ratio: 1.5, shadow: 2048, range: 30 },
 };
 const SUN = new THREE.Vector3(0.32, 1, 0.22).normalize();   // Richtung zum Licht, fast senkrecht wie Hallenleuchten
 
@@ -43,6 +43,8 @@ export function createGfx({ canvas, quality = 'mittel' }) {
   const tint = new THREE.Color(), inv = new THREE.Quaternion(), v = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
   const gfx = {
     renderer, scene, camera, viewScene, viewCamera, quality: null, sun, sky,
+    scale: 1,                                                // Anteil der Auflösung, sinkt automatisch bei Rucklern
+    setScale(f) { if (Math.abs(f - gfx.scale) > 0.01) { gfx.scale = f; gfx.resize(); } },
     setZones,
     setQuality(q) {
       if (!LEVEL[q]) q = 'mittel';
@@ -63,7 +65,7 @@ export function createGfx({ canvas, quality = 'mittel' }) {
     setFov(deg) { if (Math.abs(camera.fov - deg) > 1e-4) { camera.fov = deg; camera.updateProjectionMatrix(); } },
     resize() {
       const w = canvas.clientWidth || canvas.width || 1, h = canvas.clientHeight || canvas.height || 1;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LEVEL[gfx.quality].ratio));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LEVEL[gfx.quality].ratio) * gfx.scale);
       renderer.setSize(w, h, false);
       camera.aspect = viewCamera.aspect = w / h;
       camera.updateProjectionMatrix(); viewCamera.updateProjectionMatrix();

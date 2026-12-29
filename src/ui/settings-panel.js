@@ -79,6 +79,7 @@ export function createSettingsPanel({ root, settings, onChange, bus }) {
       h('h3', 'Tastenbelegung'), binds()),
     Bild: () => h('div',
       choice('Qualität', [['auto', 'Automatisch'], ['niedrig', 'Niedrig'], ['mittel', 'Mittel'], ['hoch', 'Hoch']], () => settings.quality, (v) => { settings.quality = v; }, 'Ruckelt es, eine Stufe runter'),
+      check('Auflösung anpassen', () => settings.dynRes, (v) => { settings.dynRes = v; }, 'wird etwas unschärfer, statt zu ruckeln. Gut für Laptops'),
       range('Sichtfeld', () => settings.fov, (v) => { settings.fov = v; }, 75, 100, 1, (v) => v + ' °'),
       check('Vollbild beim Spielen', () => settings.fullscreen, (v) => { settings.fullscreen = v; }, 'nötig, damit Strg+W beim Ducken nicht den Tab schließt'),
       check('Radar dreht sich mit', () => settings.radarRotate, (v) => { settings.radarRotate = v; }),

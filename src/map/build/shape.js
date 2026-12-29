@@ -121,7 +121,7 @@ export class Shape {
 const SIGNS = new Map();
 function SIGN(o) { const k = `${o.e ?? 0}|${o.r ?? 0}|${o.m ?? 0}|${o.c ?? ''}`; if (!SIGNS.has(k)) SIGNS.set(k, S(200, o.c ?? '#ffffff', { e: o.e ?? 0, r: o.r ?? 0, m: o.m ?? 0 })); return SIGNS.get(k); }
 
-// Statische Teile nach Hallenfeldern bündeln: je Feld ein BatchedMesh, also ein Zeichenaufruf
+// Statische Teile nach Hallenfeldern bündeln, damit unsichtbare Felder wegfallen
 export class Chunks {
   constructor(cx = 24, cz = 20) { this.cx = cx; this.cz = cz; this.cells = new Map(); this.geo = new Map(); this.low = new Map(); }
   cell(x, z) { const k = `${Math.floor((x + 60) / this.cx)},${Math.floor((z + 40) / this.cz)}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { own: new Shape(), list: [] }); return c; }
@@ -134,20 +134,47 @@ export class Chunks {
   simple(key, lowKey, fn) { if (this.low.has(key)) return; if (!this.geo.has(lowKey)) { const s = new Shape(); fn(s); this.geo.set(lowKey, s.geometry()); } this.low.set(key, lowKey); }
   // Einzelstück in Hallenkoordinaten
   own(x, z) { return this.cell(x, z).own; }
+  // Häufige Teile werden instanziert (ein Zeichenaufruf je Form), seltene zu einem Stück verschmolzen.
+  // Ein BatchedMesh wäre bequemer, zeichnet unter Windows aber jedes Teil einzeln, das bremst Laptops.
   build(scene, material) {
     const out = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
+    const put = (o) => { o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; scene.add(o); return o; };
     for (const { own, list } of this.cells.values()) {
-      const used = new Map(list.map((l) => [l[0], this.geo.get(l[0])])); if (!own.empty) used.set('#', own.geometry()); for (const k of [...used.keys()]) if (this.low.has(k)) used.set(this.low.get(k), this.geo.get(this.low.get(k)));
-      let v = 0, i = 0; for (const g of used.values()) { v += g.attributes.position.count; i += g.index.count; }
-      if (!v) continue;
-      const b = new THREE.BatchedMesh(list.length + 1, v, i, material); b.perObjectFrustumCulled = false; b.sortObjects = false;
-      const ids = new Map(); for (const [k, g] of used) ids.set(k, b.addGeometry(g));
-      if (ids.has('#')) b.addInstance(ids.get('#'));
-      const swap = [];
-      for (const [k, x, y, z, r] of list) { const id = b.addInstance(ids.get(k)); b.setMatrixAt(id, m.compose(p.set(x, y, z), q.setFromAxisAngle(Y, (r * Math.PI) / 2), one)); if (this.low.has(k)) swap.push([id, ids.get(k), ids.get(this.low.get(k))]); }
-      b.userData.simplify = (low) => { for (const [id, fine, coarse] of swap) b.setGeometryIdAt(id, low ? coarse : fine); };
-      b.castShadow = b.receiveShadow = true; b.matrixAutoUpdate = false; b.computeBoundingSphere(); scene.add(b); out.push(b);
+      const by = new Map(), rare = []; for (const l of list) { if (!by.has(l[0])) by.set(l[0], []); by.get(l[0]).push(l); }
+      for (const [k, items] of by) {
+        if (items.length < 5) { rare.push(...items); continue; }
+        const make = (g) => { const im = new THREE.InstancedMesh(g, material, items.length); items.forEach(([, x, y, z, r], i) => im.setMatrixAt(i, m.compose(p.set(x, y, z), q.setFromAxisAngle(Y, (r * Math.PI) / 2), one))); im.computeBoundingSphere(); return put(im); };
+        const fine = make(this.geo.get(k)), coarse = this.low.has(k) ? make(this.geo.get(this.low.get(k))) : null;
+        if (coarse) coarse.visible = false;
+        fine.userData.simplify = (low) => { if (coarse) { fine.visible = !low; coarse.visible = low; } }; out.push(fine);
+        if (coarse) { coarse.userData.simplify = () => {}; out.push(coarse); }
+      }
+      const parts = rare.map(([k, x, y, z, r]) => [this.geo.get(k), x, y, z, r]); if (!own.empty) parts.push([own.geometry(), 0, 0, 0, 0]);
+      if (!parts.length) continue;
+      const g = merge(parts); g.computeBoundingSphere();
+      const o = put(new THREE.Mesh(g, material)); o.userData.simplify = () => {}; out.push(o);
     }
     return out;
   }
+}
+
+// Mehrere Formen an ihren Plätzen zu einer Geometrie zusammenfassen. r = Vierteldrehungen um die Hochachse
+function merge(parts) {
+  let nv = 0, ni = 0; for (const [g] of parts) { nv += g.attributes.position.count; ni += g.index.count; }
+  const P = new Float32Array(nv * 3), N = new Int8Array(nv * 4), U = new Float32Array(nv * 2), T = new Uint8Array(nv * 4), A = new Uint8Array(nv * 4), I = new Uint32Array(ni);
+  let v = 0, i = 0;
+  for (const [g, x, y, z, r] of parts) {
+    const a = g.attributes, n = a.position.count, c = [1, 0, -1, 0][r & 3], s = [0, 1, 0, -1][r & 3], pp = a.position.array, nn = a.normal.array;
+    for (let k = 0; k < n; k++) {
+      const px = pp[k * 3], pz = pp[k * 3 + 2], w = v + k; P[w * 3] = x + px * c + pz * s; P[w * 3 + 1] = y + pp[k * 3 + 1]; P[w * 3 + 2] = z - px * s + pz * c;
+      const nx = nn[k * 4], nz = nn[k * 4 + 2]; N[w * 4] = nx * c + nz * s; N[w * 4 + 1] = nn[k * 4 + 1]; N[w * 4 + 2] = -nx * s + nz * c; N[w * 4 + 3] = nn[k * 4 + 3];
+    }
+    U.set(a.uv.array, v * 2); T.set(a.tint.array, v * 4); A.set(a.amat.array, v * 4);
+    const src = g.index.array; for (let k = 0; k < src.length; k++) I[i + k] = src[k] + v;
+    v += n; i += src.length;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+  g.setAttribute('tint', new THREE.BufferAttribute(T, 4, true)); g.setAttribute('amat', new THREE.BufferAttribute(A, 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1));
+  return g;
 }

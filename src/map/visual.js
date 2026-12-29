@@ -103,7 +103,7 @@ export async function createMapVisual({ gfx, mapData, onProgress = () => {} }) {
 
   return {
     update(t) { shared.uTime.value = ((t % 32) + 32) % 32; for (const s of steps) s(t); },
-    setQuality(q) { const sh = q !== 'niedrig'; for (const m of statics) { m.castShadow = sh; m.userData.simplify(!sh); } dynMesh.castShadow = sh; },
+    setQuality(q) { const sh = q !== 'niedrig'; for (const m of statics) { m.castShadow = sh; m.userData.simplify(q !== 'hoch'); } dynMesh.castShadow = sh; },   // volle Einzelheiten nur bei „hoch“
     dispose() { scene.remove(group); group.traverse((o) => { o.geometry?.dispose(); o.dispose?.(); }); uber.dispose(); atlas.tex.dispose(); surf.layC.dispose(); surf.layN.dispose(); surf.floor.dispose(); },
     group,
   };

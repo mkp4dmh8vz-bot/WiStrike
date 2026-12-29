@@ -12,7 +12,7 @@ export const DEFAULTS = {
   fov: 90, quality: 'auto',            // 'niedrig' | 'mittel' | 'hoch' | 'auto'
   vol: { master: 0.8, effects: 1.0, ambience: 0.7, ui: 0.8, voice: 0.9 },
   crosshair: { size: 5, gap: 3, thickness: 2, color: '#5dff7b', dot: false, dynamic: true, outline: true, alpha: 1 },
-  radarRotate: true, showFps: false, autoReload: true, crouchToggle: false, fullscreen: true,
+  radarRotate: true, showFps: false, autoReload: true, crouchToggle: false, fullscreen: true, dynRes: true,
   // zuletzt gewählte Partie-Einstellungen
   match: { mode: 'bomb', roundsToWin: 7, bots: true, botLevel: 1 },
   binds: DEFAULT_BINDS,
