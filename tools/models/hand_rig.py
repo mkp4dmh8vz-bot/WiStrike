@@ -30,5 +30,5 @@ def rotAxis(ax, a):
     ax = np.asarray(ax, float); ax = ax / np.linalg.norm(ax); K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
     return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
 # Achse, um die der Daumen zur Handfläche schließt
-THUMB_AXIS = np.array([0.35, 0.80, 0.0]); THUMB_AXIS = THUMB_AXIS / np.linalg.norm(THUMB_AXIS)
+THUMB_AXIS = np.array([-0.35, 0.93, 0.0]); THUMB_AXIS = THUMB_AXIS / np.linalg.norm(THUMB_AXIS)
 THUMB_OPP = np.array([0.0, 0.0, 1.0])       # Gegenüberstellen: Daumen über die Handfläche schwenken

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Map ansehen</title>
+<style>html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{width:100%;height:100%;display:block}#i{position:fixed;left:8px;top:8px;font:12px/1.4 monospace;color:#fff;background:#0009;padding:4px 8px;white-space:pre}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js","three/addons/":"../vendor/three/addons/","three/examples/jsm/":"../vendor/three/addons/","n8ao":"../vendor/n8ao/N8AO.js","postprocessing":"../src/gfx/postprocessing-stub.js"}}</script></head>
+<body><canvas id="c"></canvas><div id="i"></div>
+<script type="module">
+// Freie Kamera: ?cam=x,y,z,yaw,pitch&t=12&q=hoch&fov=90. Ohne t läuft die Zeit. Maus ziehen dreht, WASD und Q/E bewegen.
+import { createGfx } from '../src/gfx/renderer.js';
+import { createMap } from '../src/map/data.js';
+import { createMapVisual } from '../src/map/visual.js';
+import { fovV, dirFrom } from '../src/core/mathx.js';
+const q = new URLSearchParams(location.search), fixed = q.has('t') ? +q.get('t') : null;
+const cam = (q.get('cam') ?? '-40,1.63,-6,-1.57,0').split(',').map(Number);
+const canvas = document.getElementById('c'), info = document.getElementById('i'); if (q.get('ui') === '0') info.style.display = 'none';
+const gfx = createGfx({ canvas, quality: q.get('q') ?? 'hoch' }); gfx.setFov(fovV(+(q.get('fov') ?? 90)));
+const mapData = createMap(), t0 = performance.now(), visual = await createMapVisual({ gfx, mapData });
+visual.setQuality(gfx.quality);
+const load = performance.now() - t0, keys = new Set();
+addEventListener('resize', () => gfx.resize()); addEventListener('keydown', (e) => keys.add(e.code)); addEventListener('keyup', (e) => keys.delete(e.code));
+canvas.addEventListener('mousemove', (e) => { if (e.buttons) { cam[3] -= e.movementX * 0.003; cam[4] = Math.max(-1.55, Math.min(1.55, cam[4] - e.movementY * 0.003)); } });
+let last = performance.now();
+window.__shot = (c, t) => { c.forEach((v, i) => { cam[i] = v; }); draw(t ?? fixed ?? 0, 0); return window.__info; };
+function draw(t, dt) {
+  const d = dirFrom(cam[3], 0), v = 8 * dt * (keys.has('ShiftLeft') ? 3 : 1), f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), r = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+  cam[0] += (d.x * f - d.z * r) * v; cam[2] += (d.z * f + d.x * r) * v; cam[1] += ((keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0)) * v;
+  gfx.camera.position.set(cam[0], cam[1], cam[2]); gfx.camera.rotation.set(cam[4], cam[3], 0, 'YXZ');
+  visual.update(t, dt, gfx.camera); gfx.render(dt); window.__info = { ...gfx.info(), load: Math.round(load), quality: gfx.quality, cam: [...cam], t };
+}
+function loop() { const n = performance.now(), dt = Math.min((n - last) / 1000, 0.1); last = n; draw(fixed ?? n / 1000, dt); const i = window.__info; info.textContent = `${i.calls} Aufrufe  ${(i.triangles / 1000).toFixed(0)}k Dreiecke  ${(1 / Math.max(dt, 1e-3)).toFixed(0)} B/s\n${cam.map((c) => c.toFixed(2)).join(',')}`; if (fixed === null) requestAnimationFrame(loop); }
+if (fixed !== null) { draw(fixed, 0); window.__ready = true; } else { loop(); window.__ready = true; }
+</script></body></html>

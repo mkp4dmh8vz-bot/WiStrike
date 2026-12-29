@@ -67,12 +67,12 @@ function beltConv(s, L, w, v, h) {
   for (const x of [a, b]) s.cyl('z', x, h - 0.05, 0, 0.05, w - 0.1, M.rolle, 10);
   const f = Math.round(L / 2) + 1; for (let i = 0; i < f; i++) { const x = a + 0.1 + ((L - 0.2) * i) / (f - 1); s.box(x - 0.04, 0, -side, x + 0.04, 0.08, side, M.dunkel); }
 }
-function trayConv(s, L, w, v) {
+export function trayConv(s, L, w, v, legs = true) {
   const a = -L / 2, b = L / 2, side = w / 2, top = 0.85, n = Math.round(L / 0.13);
   for (const q of [-1, 1]) { s.box(a, top - 0.13, q * side - 0.025, b, top + 0.05, q * side + 0.025, M.hell, 0.006); s.box(a, top - 0.21, q * (side - 0.02) - 0.02, b, top - 0.15, q * (side - 0.02) + 0.02, M.zink); }
   for (let i = 0; i < n; i++) s.cyl('z', a + ((i + 0.5) * L) / n, top - 0.022, 0, 0.022, w - 0.06, mit(M.rolle, { v: -v }), 6);
   const f = Math.max(2, Math.round(L / 1.8) + 1);
-  for (let i = 0; i < f; i++) { const x = a + 0.1 + ((L - 0.2) * i) / (f - 1); for (const q of [-1, 1]) s.box(x - 0.025, 0, q * (side - 0.03) - 0.025, x + 0.025, top - 0.13, q * (side - 0.03) + 0.025, M.grau, 0, 'tb'); s.box(x - 0.02, 0.22, -side, x + 0.02, 0.26, side, M.grau); if (i % 3 === 1) { s.box(x - 0.14, 0.42, -0.1, x + 0.14, 0.6, 0.1, M.plastikdunkel, 0.01); s.cyl('x', x + 0.2, 0.51, 0, 0.05, 0.16, M.zink, 8, true); } }
+  for (let i = 0; i < f; i++) { const x = a + 0.1 + ((L - 0.2) * i) / (f - 1); if (legs) { for (const q of [-1, 1]) s.box(x - 0.025, 0, q * (side - 0.03) - 0.025, x + 0.025, top - 0.13, q * (side - 0.03) + 0.025, M.grau, 0, 'tb'); s.box(x - 0.02, 0.22, -side, x + 0.02, 0.26, side, M.grau); } else for (const q of [-1, 1]) s.box(x - 0.012, top, q * (side + 0.05) - 0.012, x + 0.012, 12.1 - legs, q * (side + 0.05) + 0.012, M.zink, 0, 'tb'); if (i % 3 === 1) { s.box(x - 0.14, 0.42, -0.1, x + 0.14, 0.6, 0.1, M.plastikdunkel, 0.01); s.cyl('x', x + 0.2, 0.51, 0, 0.05, 0.16, M.zink, 8, true); } }
 }
 
 // ---------------------------------------------------------------------------------------- Kleine Helfer
