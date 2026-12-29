@@ -129,3 +129,14 @@ input[type=checkbox] { width: 1.4rem; height: 1.4rem; accent-color: var(--anthra
 .pause-host:empty { display: none; } .pause-host { display: grid; gap: 1rem; padding-top: 1.2rem; border-top: 1px solid #56636a; } .pause-host h3 { font: 400 1.35rem/1 var(--schild); }
 .over .field > span { color: #b4bfbb; } .over .seg { background: transparent; border-color: #6f7c82; } .over .seg button { border-color: #56636a; } .over .seg button:hover { background: #4d5a60; }
 .over .seg button[aria-pressed=true] { background: #e9edea; color: var(--text); }
+
+/* ------------------------------------------------------------ Verbinden: Verlauf und Test */
+.steps { display: grid; gap: .3rem; padding: .7rem .9rem; background: var(--feld-hell); border: 1px solid #b3bab6; border-radius: 3px; font-size: .95rem; }
+.steps li { position: relative; padding-left: 1.5rem; } .steps li::before { content: ''; position: absolute; left: 0; top: .32em; width: .8rem; height: .8rem; border-radius: 50%; background: #b3bab6; }
+.steps .ok::before { background: var(--gruen); } .steps .bad::before { background: var(--rot); } .steps .bad { font-weight: 700; } .steps .run::before { background: var(--gelb); animation: puls 1s infinite alternate; }
+@keyframes puls { to { opacity: .35; } }
+.net-body { grid-row: 2 / 4; padding: 1.4rem 1.6rem 1.8rem; overflow-y: auto; display: grid; gap: 1.1rem; justify-items: start; }
+.net { display: grid; gap: .45rem; width: 100%; } .net li { display: grid; grid-template-columns: 1.4rem 13rem 1fr; align-items: center; min-height: 2.1rem; border-bottom: 1px solid #cfd4d0; } .net .lamp { background: var(--gelb); } .net .lamp.ok { background: var(--gruen); } .net .lamp.error { background: var(--rot); } .net b { font-weight: 400; }
+.net-sum { font-size: 1.1rem; max-width: 66ch; } .net-sum.ok, .net-sum.no { font-weight: 700; } .net-sum.no { color: var(--rot); }
+.reach { flex-basis: 100%; color: #b4bfbb; font-size: .95rem; } .room { flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .steps .run::before { animation: none; } }

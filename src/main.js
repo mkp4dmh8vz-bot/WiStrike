@@ -19,6 +19,7 @@ const menu = createMenu({
   root: ui, bus, settings, mapData,
   onHost: () => start('host'), onJoin: (code) => start('join', code), onSolo: () => start('solo'),
   onSettings: applySettings,
+  onTest: async (line) => (await import('./engine/net/index.js')).testNetwork(line),
 });
 const hud = createHud({ root: ui, bus, settings, mapData });
 const buy = createBuyMenu({ root: ui, bus, settings });
@@ -80,6 +81,8 @@ const loading = (async () => {
     createEffects: (o) => { try { const x = M.createEffects?.(o); if (x) return x; } catch (e) { warnOnce('effekte', e); } return R.simpleEffects(gfx, o.world); },
   };
   audio.world = soundWorld;
+  // Shader schon im Menü übersetzen, sonst steht das Bild beim Einstieg sekundenlang
+  try { await gfx.renderer.compileAsync?.(gfx.scene, gfx.camera); } catch (e) { console.warn('[shader]', e); }
   for (const k in parts) progress(k, 1);
 })();
 loading.catch((e) => { loadError = e; console.error(e); menu.message(e.message || 'Laden fehlgeschlagen. Seite neu laden.', 'error'); });
@@ -90,8 +93,10 @@ let session = null, input = null, running = false;
 async function start(kind, code) {
   if (session) return;
   const s = session = { kind, busy: true, code: null };
-  menu.busy(true);
-  const status = (text, art) => { if (session === s) menu.message(text, { schlecht: 'error', gut: 'ok', warn: 'warn' }[art] || 'info'); };
+  menu.busy(true); menu.step(null);
+  const status = (text, art) => { if (session !== s) return; if (kind !== 'solo') menu.step(text, art); menu.message(text, { schlecht: 'error', gut: 'ok', warn: 'warn' }[art] || 'info'); };
+  // Host sieht im Spiel, wenn jemand beitritt oder hängen bleibt
+  const guest = (text, art) => bus.emit('notice', { text, kind: art, time: 3 });
   try {
     status('Anlage wird geladen');
     const timer = setInterval(() => { const all = Object.keys(parts).reduce((a, k) => a + parts[k] * weight[k], 0); if (all < 0.999) menu.message('Anlage wird geladen', 'info', all); }, 200);
@@ -109,7 +114,7 @@ async function start(kind, code) {
       let hostSide = lb.host;
       if (kind === 'host') {
         status('Raum wird geöffnet');
-        s.net = await E.hostRoom({ code: params.get('raum') || undefined, onStatus: status });
+        s.net = await E.hostRoom({ code: params.get('raum') || undefined, onStatus: status, onGuest: guest });
         s.code = s.net.code; hostSide = E.mergeTransports(lb.host, s.net);
       }
       const world = new E.World(mapData);
@@ -124,7 +129,7 @@ async function start(kind, code) {
     s.scene = createScene({ gfx, models, bus, world: s.world, mapData });
     s.busy = false;
     if (s.code) history.replaceState(null, '', '#' + s.code);
-    await until(() => s.client.view?.connected || s.client.view?.refused || session !== s, 10000).catch(() => { throw new Error('Der Raum antwortet nicht. Versuch es noch einmal.'); });
+    await until(() => s.client.connected || s.client.view?.refused || session !== s, 10000).catch(() => { throw new Error('Der Raum antwortet nicht. Versuch es noch einmal.'); });
     if (session !== s) return;
     if (s.client.view.refused) throw new Error(s.client.view.refused);
     menu.busy(false); menu.hide(); canvas.hidden = false; gfx.resize();
@@ -133,6 +138,7 @@ async function start(kind, code) {
     chooseTeam();
   } catch (e) {
     console.error(e); cleanup(s); menu.busy(false);
+    if (kind !== 'solo') menu.step(e.message, 'schlecht');
     menu.message(/dynamically imported|module script/i.test(e.message) ? 'Dieser Teil fehlt in der Testversion noch. „Allein gegen Bots“ geht schon.' : e.message || 'Das hat nicht geklappt.', 'error');
   }
 }
@@ -162,6 +168,12 @@ bus.on('closed', (e) => { if (running && session) end(e.text || 'Die Verbindung 
 
 // ------------------------------------------------------------------ Teamwahl, Pause, Tasten
 const room = () => (session?.code ? { code: session.code, link: `${location.origin}${location.pathname}#${session.code}` } : null);
+// Wie gut ist der Raum erreichbar, und wie hängen wir dran?
+function reach() {
+  const s = session; if (s?.net) { const l = s.net.paths(), n = l.filter((p) => p.state === 'auf').length; return n ? `Neue Mitspieler finden dich über ${n} von ${l.length} Vermittlern.` : 'Gerade ist kein Vermittler erreichbar. Neue Mitspieler kommen im Moment nicht rein.'; }
+  if (s?.kind === 'join') return `${s.transport.kind() === 'umweg' ? 'Verbunden über den Umweg' : 'Direkt verbunden'}, ${Math.round(s.transport.rtt() * 1000)} ms zum Host.`;
+  return null;
+}
 function chooseTeam() {
   release();
   menu.hidePause();
@@ -170,7 +182,7 @@ function chooseTeam() {
 function openPause() {
   if (!session || menu.pauseOpen || menu.teamsOpen) return;
   buy.hide(); release();
-  menu.showPause({ resume: closePause, team: () => { menu.hidePause(); chooseTeam(); }, leave: () => end(), room: room(), admin: session.server ? (o) => session.client.cmd.admin(o) : null });
+  menu.showPause({ resume: closePause, team: () => { menu.hidePause(); chooseTeam(); }, leave: () => end(), room: room(), reach: reach(), admin: session.server ? (o) => session.client.cmd.admin(o) : null });
 }
 function closePause() { menu.hidePause(); menu.panel.hide(); grab(); }
 

@@ -48,6 +48,7 @@ export function makeRoomCode() {
 }
 export const cleanRoomCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-// Raum eröffnen und beitreten (WebRTC). onStatus(text, art) mit art 'info' | 'gut' | 'schlecht'
+// Raum eröffnen und beitreten. onStatus(text, art) mit art 'info' | 'gut' | 'schlecht', beim Host zusätzlich onGuest(text, art)
 export async function hostRoom(opts = {}) { return (await import('./rtc.js')).hostRtc({ ...opts, code: cleanRoomCode(opts.code) }); }
 export async function joinRoom(opts = {}) { return (await import('./rtc.js')).joinRtc({ ...opts, code: cleanRoomCode(opts.code) }); }
+export async function testNetwork(onLine) { return (await import('./diagnose.js')).diagnose(onLine); }

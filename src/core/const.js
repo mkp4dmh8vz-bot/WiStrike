@@ -3,7 +3,7 @@
 // Achsen: +X = Osten, +Y = oben, +Z = Süden.
 // yaw 0 schaut nach -Z (Norden), positives yaw dreht nach links. pitch > 0 schaut nach oben.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 export const TEAM = {
   a: { id: 'a', name: 'Saboteure', short: 'SAB', color: '#e8a33d', role: 'Angreifer' },

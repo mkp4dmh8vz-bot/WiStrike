@@ -8,7 +8,7 @@ import { createSettingsPanel } from './settings-panel.js';
 
 const LEVELS = ['Azubi', 'Geselle', 'Techniker', 'Meister'];
 
-export function createMenu({ root, bus, settings, mapData, onHost, onJoin, onSolo, onSettings }) {
+export function createMenu({ root, bus, settings, mapData, onHost, onJoin, onSolo, onSettings, onTest }) {
   const click = () => bus.emit('ui', { kind: 'click' });
   const panel = createSettingsPanel({ root, settings, bus, onChange: onSettings });
 
@@ -24,11 +24,14 @@ export function createMenu({ root, bus, settings, mapData, onHost, onJoin, onSol
   const hostBtn = h('button.act.main', { type: 'button', onclick: () => go(onHost) }, 'Raum öffnen');
   const soloBtn = h('button.act', { type: 'button', onclick: () => go(onSolo) }, 'Allein gegen Bots');
   const joinForm = h('form.join', { onsubmit: (e) => { e.preventDefault(); go(() => onJoin(code.value)); } }, h('label', { htmlFor: 'code' }, 'Raumcode'), h('div', code, joinBtn));
+  // Verlauf beim Verbinden, damit man sieht, an welcher Stelle es hakt
+  const steps = h('ol.steps', { hidden: true });
+  const testBtn = h('button.ghost', { type: 'button', onclick: () => { click(); netTest(); } }, 'Verbindung testen');
   const roundsField = seg('Runden bis zum Sieg', [[5, '5'], [7, '7'], [13, '13']], () => m.roundsToWin, (v) => { m.roundsToWin = v; });
   const levelField = seg('Stärke der Bots', LEVELS.map((n, i) => [i, n]), () => m.botLevel, (v) => { m.botLevel = v; });
   const side = h('div.panel',
     h('div.field', h('label', { htmlFor: 'name' }, 'Dein Name'), name),
-    h('div.play', hostBtn, h('p', 'Du hostest. Freunde kommen über deinen Link dazu, freie Plätze füllen Bots.'), joinForm, soloBtn),
+    h('div.play', hostBtn, h('p', 'Du hostest. Freunde kommen über deinen Link dazu, freie Plätze füllen Bots.'), joinForm, steps, soloBtn, testBtn),
     h('div.match', h('h2', 'Einstellungen für deinen Raum'),
       seg('Spielart', [['bomb', 'Sprengsatz'], ['dm', 'Warmspielen']], () => m.mode, (v) => { m.mode = v; }),
       roundsField,
@@ -58,7 +61,22 @@ export function createMenu({ root, bus, settings, mapData, onHost, onJoin, onSol
       h('div.how', h('h3', 'Worum es geht'), h('p', 'Saboteure legen den Sprengsatz auf Platz A oder B. Der Werkschutz verhindert das oder entschärft ihn. Geld gibt es für Abschüsse, Sprengsatz und Rundensiege.'),
         h('p', 'Auf Rollenbahnen, Paletten und Hebern kannst du mitfahren. Regalbediengeräte in den Gassen überfahren dich.'),
         h('p', 'Spiel im Vollbild mit Chrome oder Edge. Sonst schließt Strg+W beim Ducken den Tab.')))));
-  root.append(el, help);
+  const testList = h('ul.net'), testSum = h('p.net-sum'), testCopy = h('button.act', { type: 'button', hidden: true }, 'Ergebnis kopieren');
+  const test = h('div.sheet', { hidden: true, role: 'dialog', ariaLabel: 'Verbindungstest' }, h('div.sheet-in', h('header', h('h2', 'Verbindungstest'), h('button.ghost', { type: 'button', onclick: () => { test.hidden = true; } }, 'Fertig')),
+    h('div.net-body', h('p', 'Prüft, ob dein Netz Mehrspieler zulässt. Am besten testen Host und Mitspieler beide.'), testList, testSum, testCopy)));
+  let testing = false;
+  async function netTest() {
+    test.hidden = false; if (testing) return; testing = true;
+    testList.replaceChildren(); testSum.textContent = 'Dauert etwa 15 Sekunden.'; testSum.className = 'net-sum'; testCopy.hidden = true;
+    const rows = new Map();
+    try {
+      const r = await onTest((l) => { let li = rows.get(l.name); if (!li) { li = h('li', h('i.lamp'), h('b', l.name), h('span')); rows.set(l.name, li); testList.append(li); } li.firstChild.className = 'lamp ' + (l.ok === null ? '' : l.ok ? 'ok' : 'error'); li.lastChild.textContent = l.text; });
+      testSum.textContent = r.text; testSum.className = 'net-sum ' + (r.ok ? 'ok' : 'no'); testCopy.hidden = false;
+      testCopy.onclick = async () => { click(); const t = `WiStrike Verbindungstest (Version ${VERSION})\n${r.lines.map((l) => `${l.ok ? 'OK' : 'NEIN'}  ${l.name}: ${l.text}`).join('\n')}\n${r.text}`; try { await navigator.clipboard.writeText(t); testCopy.textContent = 'Kopiert'; } catch { testCopy.textContent = 'Kopieren gesperrt'; } setTimeout(() => { testCopy.textContent = 'Ergebnis kopieren'; }, 2500); };
+    } catch (e) { console.error(e); testSum.textContent = 'Der Test ist abgebrochen: ' + e.message; testSum.className = 'net-sum no'; }
+    testing = false;
+  }
+  root.append(el, help, test);
 
   function message(text, kind = 'info', progress = null) {
     msg.textContent = text; lamp.className = 'lamp ' + kind;
@@ -91,7 +109,7 @@ export function createMenu({ root, bus, settings, mapData, onHost, onJoin, onSol
   function showPause(o) {
     const b = (t, fn, c = '') => h('button.act' + c, { type: 'button', onclick: () => { click(); fn(); } }, t);
     pauseList.replaceChildren(b('Weiterspielen', o.resume, '.main'), b('Team wechseln', o.team), b('Einstellungen', () => panel.show()), b('Spiel verlassen', o.leave));
-    roomBox(pauseRoom, o.room); pauseHost.replaceChildren();
+    roomBox(pauseRoom, o.room); if (o.reach) pauseRoom.append(h('p.reach', o.reach)); pauseHost.replaceChildren();
     if (o.admin) {
       pauseHost.append(h('h3', 'Du bist Host'),
         seg('Bots auffüllen', [[true, 'Ja'], [false, 'Nein']], () => m.bots, (v) => { m.bots = v; o.admin({ t: 'option', key: 'bots', value: v }); }),
@@ -101,12 +119,20 @@ export function createMenu({ root, bus, settings, mapData, onHost, onJoin, onSol
     pause.hidden = false;
   }
 
+  // Zeile im Verlauf ergänzen. Die vorige Zeile gilt damit als erledigt.
+  function step(text, art = 'info') {
+    if (text == null) { steps.replaceChildren(); steps.hidden = true; return; }
+    const prev = steps.lastChild; if (prev && prev.textContent === text) return;
+    if (prev && prev.className === 'run') prev.className = art === 'schlecht' ? 'bad' : 'ok';
+    steps.hidden = false; steps.append(h('li.' + ({ gut: 'ok', schlecht: 'bad' }[art] || 'run'), text));
+  }
+
   return {
-    el, panel, message, showTeams, showPause, roomBox,
+    el, panel, message, showTeams, showPause, roomBox, step,
     hidePause() { pause.hidden = true; }, hideTeams() { teams.hidden = true; },
     get pauseOpen() { return !pause.hidden; }, get teamsOpen() { return !teams.hidden; },
     show(joinCode) { el.hidden = false; plant.start(); if (joinCode) { code.value = joinCode; joinBtn.disabled = joinCode.length < 5; joinForm.classList.add('ready'); } },
-    hide() { el.hidden = true; help.hidden = true; plant.stop(); },
+    hide() { el.hidden = true; help.hidden = true; test.hidden = true; plant.stop(); },
     busy(on) { for (const b of [hostBtn, soloBtn]) b.disabled = on; joinBtn.disabled = on || code.value.length < 5; },
   };
 }

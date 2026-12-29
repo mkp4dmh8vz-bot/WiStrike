@@ -32,9 +32,11 @@ Alle Tasten lassen sich in den Einstellungen ändern.
 GitHub Pages liefert nur Dateien aus, einen Spielserver gibt es nicht. Darum läuft das Spiel **im Browser des Hosts**, die anderen verbinden sich direkt mit ihm (WebRTC).
 
 - Der Host muss die Seite offen lassen. Geht er raus, ist die Partie vorbei.
-- Zum Verbinden vermittelt kurz ein öffentlicher Dienst (PeerJS, ersatzweise Nostr-Relays). Spieldaten laufen danach direkt zwischen den Rechnern.
+- Zum Finden des Raums werden mehrere öffentliche Vermittler gleichzeitig benutzt (PeerJS, MQTT-Broker, ntfy). Einer genügt. Danach laufen die Spieldaten direkt zwischen den Rechnern.
+- Sperrt ein Netz die direkte Verbindung, geht es über einen TURN-Server oder verschlüsselt über einen MQTT-Broker weiter. Das ist etwas träger. Diese Dienste sind kostenlos und ohne Garantie.
+- Klappt es nicht: Im Menü zeigt **Verbindung testen**, was dein Netz sperrt.
 - **Datenschutz:** Bei einer Direktverbindung können Mitspieler technisch die IP-Adresse der Gegenseite sehen. Den Raum-Link also nur an Leute geben, denen du vertraust.
-- Firmennetze und manche Mobilfunknetze blockieren Direktverbindungen.
+- In manchen Firmennetzen ist alles gesperrt. Dann hilft ein Handy-Hotspot oder das Ausschalten des VPN.
 
 ## Selbst basteln
 
