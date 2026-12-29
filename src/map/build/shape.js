@@ -6,10 +6,10 @@ const col = new THREE.Color();
 const S = (l, c, o = {}) => ({ l, c, r: 0, m: 0, e: 0, s: 1, v: 0, ...o });
 export const M = {
   grau: S(0, '#c3c8ca'), hell: S(0, '#dfe2e3'), mittel: S(0, '#8b9399'), dunkel: S(0, '#3b4147'), schwarz: S(0, '#191b1e'),
-  blau: S(0, '#1d5c9b'), gelb: S(0, '#f2b200'), orange: S(0, '#dc5a14'), rot: S(0, '#b1241b'), gruen: S(0, '#1f8a4c'), weiss: S(0, '#eceeee'),
+  blau: S(0, '#1d5c9b'), gelb: S(0, '#f2b200'), orange: S(0, '#dc5a14'), rot: S(0, '#b1241b'), gruen: S(0, '#1f8a4c'), weiss: S(0, '#d9dddd'),
   zink: S(1, '#b7bdc1', { m: 0.7, s: 2 }), stahl: S(2, '#c0c4c7', { m: 0.9, s: 2 }), alu: S(2, '#d4d8db', { m: 0.85, r: 0.05, s: 1 }),
   holz: S(3, '#ffffff', { g: 1 }), holzalt: S(3, '#c9bfb2', { g: 1 }), karton: S(4, '#ffffff', { s: 2 }), gurt: S(5, '#3a3e42'), gurtgruen: S(5, '#3f8f63'),
-  beton: S(6, '#a9aaa7', { s: 0.5 }), betondunkel: S(6, '#777b7d', { s: 0.5 }), trapez: S(7, '#dfe4e7'), paneel: S(8, '#e9eceb', { s: 0.8333 }), paneelgrau: S(8, '#b9c1c6', { s: 0.8333 }),
+  beton: S(6, '#a9aaa7', { s: 0.5 }), betondunkel: S(6, '#777b7d', { s: 0.5 }), trapez: S(7, '#dfe4e7'), paneel: S(8, '#ccd2d4', { s: 0.8333 }), paneelgrau: S(8, '#a3adb3', { s: 0.8333 }),
   folie: S(9, '#e8eef0', { r: -0.05 }), plastikblau: S(10, '#2a6db0', { s: 2 }), plastikgrau: S(10, '#7f878d', { s: 2 }), plastikdunkel: S(10, '#33383d', { s: 2 }), plastikrot: S(10, '#a92a22', { s: 2 }),
   warn: S(11, '#ffffff', { s: 2.5 }), rolle: S(12, '#aeb3b6', { m: 0.8 }), kette: S(13, '#c9ccce', { m: 0.5 }), lamelle: S(15, '#c9ced1', { s: 1 }), plane: S(14, '#dfe3e4', { s: 0.5 }),
   licht: S(14, '#ffffff', { e: 1 }), gummi: S(10, '#1b1c1e', { r: 0.2 }),

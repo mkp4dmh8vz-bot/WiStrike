@@ -149,7 +149,7 @@ export function createFloorMaterial(surf, shadowMap, rect) {
   vec2 jl = 1.0 - smoothstep( vec2( 0.004 ), vec2( 0.004 ) + aw * 1.2, g );
   float joint = max( jl.x * min( 1.0, 0.012 / aw.x ), jl.y * min( 1.0, 0.012 / aw.y ) );
   float lum = fa.r * 0.55 + fb.r * 0.45;
-  diffuseColor.rgb = pow( vec3( lum ) * vec3( 1.0, 1.0, 0.985 ), vec3( 2.2 ) ) * 1.18 * ( 1.0 - 0.55 * joint ) * mix( 0.24, 1.0, shade );`)
+  diffuseColor.rgb = pow( vec3( lum ) * vec3( 1.0, 1.0, 0.985 ), vec3( 2.2 ) ) * 0.74 * ( 1.0 - 0.55 * joint ) * mix( 0.24, 1.0, shade );`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp( ( fa.g * 0.6 + fb.g * 0.4 ) * 0.95 - 0.02 + joint * 0.4, 0.12, 0.95 );')
       .replace('#include <lights_fragment_end>', 'radiance *= mix( 0.25, 1.0, shade );\n#include <lights_fragment_end>');
     addZones(shader);

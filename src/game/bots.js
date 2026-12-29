@@ -42,6 +42,7 @@ export class BotManager {
     p.hands = new Hands({ inv: p.inv, emit: (kind, d) => this.onHands(p, kind, d), seed: p.id * 7919 + Math.floor(Math.random() * 1e6) });
     p.brain = new Brain(s, p);
     this.list.push(p);
+    s.broadcast({ m: 'joined', id: p.id, name: p.name, bot: true });
     return p;
   }
   removeOne(bots) {

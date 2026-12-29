@@ -162,7 +162,8 @@ export const BUILD = {
   stairs(p, c) {
     const L = p.to - p.from, hgt = p.y1 - p.y0, n = Math.round(hgt / 0.2), key = `st${L.toFixed(2)}|${p.w}|${n}|${p.rails}`;
     c.chunks.add(key, (s) => { // lokal: steigt nach +x
-      const w = p.w / 2; for (let i = 0; i < n; i++) { const x = -L / 2 + (L * i) / n, y = ((i + 1) * hgt) / n; s.box(x - 0.02, y - 0.035, -w + 0.05, x + L / n + 0.01, y, w - 0.05, M.zink); s.box(x - 0.025, y - 0.04, -w + 0.05, x + 0.02, y + 0.003, w - 0.05, M.gelb); }
+      const w = p.w / 2, z = w - 0.055; for (const q of [-1, 1]) { const a = [-L / 2, 0, q * z], b = [L / 2, 0, q * z], t = [L / 2, hgt - 0.1, q * z], u = [[0, 0], [L * 0.8, 0], [L * 0.8, hgt * 0.8], [L * 0.8, hgt * 0.8]]; q > 0 ? s.quad([a, b, t, t], u, M.paneelgrau) : s.quad([t, b, a, a], [u[2], u[1], u[0], u[0]], M.paneelgrau); } s.box(L / 2 - 0.03, 0, -z, L / 2, hgt - 0.2, z, M.paneelgrau);
+      for (let i = 0; i < n; i++) { const x = -L / 2 + (L * i) / n, y = ((i + 1) * hgt) / n; s.box(x - 0.02, y - 0.035, -w + 0.05, x + L / n + 0.01, y, w - 0.05, M.zink); s.box(x - 0.025, y - 0.04, -w + 0.05, x + 0.02, y + 0.003, w - 0.05, M.gelb); }
       for (const q of [-1, 1]) { s.beam([-L / 2 - 0.05, -0.02, q * (w - 0.025)], [L / 2, hgt - 0.12, q * (w - 0.025)], 0.05, 0.26, M.blau); if (p.rails === 'none' || (typeof p.rails === 'number' && p.rails !== q)) continue; for (const y of [1.05, 0.55]) s.beam([-L / 2, y, q * (w - 0.03)], [L / 2, hgt + y, q * (w - 0.03)], 0.04, 0.04, M.gelb); for (let i = 0; i <= 4; i++) { const k = i / 4; s.box(-L / 2 + L * k - 0.02, hgt * k - 0.05, q * (w - 0.03) - 0.02, -L / 2 + L * k + 0.02, hgt * k + 1.05, q * (w - 0.03) + 0.02, M.gelb); } }
     }, ...(p.axis === 'x' ? [(p.from + p.to) / 2, p.y0, p.c, p.dir > 0 ? 0 : 2] : [p.c, p.y0, (p.from + p.to) / 2, p.dir > 0 ? 3 : 1]));
   },
@@ -202,7 +203,7 @@ export const BUILD = {
       if (l === 0 && (open.includes(b) || station.includes(b))) continue;
       c.chunks.add(blue ? 'beamB' : 'beamO', (s) => { for (const q of [-1, 1]) s.box(-1.35, -0.13, q * 0.66 - 0.025, 1.35, 0, q * 0.66 + 0.025, blue ? M.blau : M.orange, 0, 'ew'); }, x0 + (b + 0.5) * bay, base + l * pitch, z);
     }
-    p.cells.forEach(([x, y, zz, load, flip], i) => { const fine = y < 5; c.chunks.add(`pal${fine ? 'f' : 'g'}|${load}`, (s) => fullPallet(s, load, c.atlas, fine), x, y, zz, flip ? 3 : 1); });
+    p.cells.forEach(([x, y, zz, load, flip], i) => { const fine = y < 4; c.chunks.add(`pal${fine ? 'f' : 'g'}|${load}`, (s) => fullPallet(s, load, c.atlas, fine), x, y, zz, flip ? 3 : 1); });
     // Rammschutz unten an den Gassenecken
     for (const b of [...open]) { const s = c.chunks.own(x0 + b * bay, z), f = p.side < 0 ? z1 : z0; for (const x of [x0 + b * bay, x0 + (b + 1) * bay]) s.box(x - 0.09, 0, f - 0.09, x + 0.09, 0.42, f + 0.09, M.gelb, 0.02); }
   },

@@ -72,7 +72,7 @@ export function createKit() {
   // Treppe. Für die Füße ist sie ein glatter Keil, das Bild zeigt Stufen.
   // dir = Richtung, in der es nach oben geht. rails: 'both' | 'none' | -1 | 1 (Seite quer zur Laufrichtung)
   function stairs(axis, dir, from, to, c, w, y0, y1, rails = 'both') {
-    box(...run(axis, from, to, c, w, y0, y1), 'grating', { ramp: { axis, dir } });
+    box(...run(axis, from, to, c, w, y0, y1), 'grating', { ramp: { axis, dir }, sight: true, bullet: 0.5 });
     const n = Math.max(3, Math.round((to - from) / 1.05));
     for (const side of [-1, 1]) {
       if (rails === 'none' || (typeof rails === 'number' && rails !== side)) continue;

@@ -26,9 +26,9 @@ export function createGfx({ canvas, quality = 'mittel' }) {
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.08, 240);
   camera.rotation.order = 'YXZ';
   const env = hallEnvironment(renderer);
-  scene.environment = env; scene.environmentIntensity = 0.62;
-  const sky = new THREE.HemisphereLight(0xeaf3fb, 0x8d8478, 1.15);
-  const sun = new THREE.DirectionalLight(0xfff6e8, 1.75);
+  scene.environment = env; scene.environmentIntensity = 0.58;
+  const sky = new THREE.HemisphereLight(0xeaf3fb, 0x857c70, 0.95);
+  const sun = new THREE.DirectionalLight(0xfff6e8, 2.1);
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
   scene.add(sky, sun, sun.target);
 
@@ -36,8 +36,8 @@ export function createGfx({ canvas, quality = 'mittel' }) {
   const viewScene = new THREE.Scene();
   viewScene.environment = env;
   const viewCamera = new THREE.PerspectiveCamera(54, 16 / 9, 0.01, 12);
-  const viewSky = new THREE.HemisphereLight(0xeaf3fb, 0x8d8478, 1.15);
-  const viewSun = new THREE.DirectionalLight(0xfff6e8, 1.75);
+  const viewSky = new THREE.HemisphereLight(0xeaf3fb, 0x857c70, 0.95);
+  const viewSun = new THREE.DirectionalLight(0xfff6e8, 2.1);
   viewScene.add(viewSky, viewSun, viewSun.target);
 
   const tint = new THREE.Color(), inv = new THREE.Quaternion(), v = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
@@ -55,8 +55,8 @@ export function createGfx({ canvas, quality = 'mittel' }) {
         sun.shadow.mapSize.set(l.shadow, l.shadow);
         const c = sun.shadow.camera; c.left = c.bottom = -l.range; c.right = c.top = l.range; c.near = 1; c.far = 90; c.updateProjectionMatrix();
       }
-      sky.intensity = viewSky.intensity = l.shadow ? 1.15 : 1.3;
-      sun.intensity = viewSun.intensity = l.shadow ? 1.75 : 1.35;
+      sky.intensity = viewSky.intensity = l.shadow ? 0.95 : 1.15;
+      sun.intensity = viewSun.intensity = l.shadow ? 2.1 : 1.5;
       scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
       gfx.resize();
     },
@@ -102,7 +102,7 @@ export function createGfx({ canvas, quality = 'mittel' }) {
     v.set(0, 1, 0).applyQuaternion(inv); viewSky.position.copy(v);
     if (zoneCount()) zoneAt(camera.position.x, camera.position.y, camera.position.z, tint); else tint.setRGB(1, 1, 1);
     viewSky.color.set(0xeaf3fb).multiply(tint); viewSun.color.set(0xfff6e8).multiply(tint);
-    viewScene.environmentIntensity = 0.62 * (tint.r + tint.g + tint.b) / 3;
+    viewScene.environmentIntensity = 0.58 * (tint.r + tint.g + tint.b) / 3;
     viewScene.environmentRotation.setFromQuaternion(inv);
   }
 

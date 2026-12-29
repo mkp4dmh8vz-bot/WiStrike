@@ -10,13 +10,17 @@ const BRANDS = [['NORDKORN', '#b5372a', '#f3e7cf'], ['ALPENQUELL', '#1c67a8', '#
 export function paintAtlas(aniso) {
   const W = 4096, H = 2048, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d'); c.fillStyle = '#8a8d8f'; c.fillRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle';
-  const rects = {}; let px = 0, py = 0, row = 0;
-  // Fläche im Atlas belegen und bemalen. draw bekommt ein Zeichenfeld mit Ursprung links oben
-  const put = (name, w, h, draw) => {
-    if (px + w + 4 > W) { px = 0; py += row + 4; row = 0; }
-    if (py + h > H) throw new Error('Atlas voll bei ' + name);
-    c.save(); c.translate(px, py); c.beginPath(); c.rect(-2, -2, w + 4, h + 4); c.clip(); draw(c, w, h); c.restore();
-    rects[name] = [px / W, py / H, (px + w) / W, (py + h) / H]; px += w + 4; row = Math.max(row, h);
+  const rects = {}, jobs = [];
+  const put = (name, w, h, draw) => jobs.push({ name, w, h, draw });
+  // Erst alles sammeln, dann nach Höhe sortiert in Reihen setzen. draw bekommt den Ursprung links oben
+  const pack = () => {
+    let px = 2, py = 2, row = 0;
+    for (const { name, w, h, draw } of jobs.sort((a, b) => b.h - a.h)) {
+      if (px + w + 4 > W) { px = 2; py += row + 4; row = 0; }
+      if (py + h > H) throw new Error('Atlas voll bei ' + name);
+      c.save(); c.translate(px, py); c.beginPath(); c.rect(-2, -2, w + 4, h + 4); c.clip(); draw(c, w, h); c.restore();
+      rects[name] = [px / W, py / H, (px + w) / W, (py + h) / H]; px += w + 4; row = Math.max(row, h);
+    }
   };
 
   // -------------------------------------------------------------- Ladungen: lange Seite, kurze Seite, oben
@@ -74,6 +78,7 @@ export function paintAtlas(aniso) {
   scr('bild3', (g) => { for (let a = 0; a < 3; a++) for (let i = 0; i < 26; i++) for (let j = 0; j < 9; j++) { g.fillStyle = ((i * 7 + j * 13 + a * 5) % 9) < 6 ? '#2f86b8' : '#17303f'; g.fillRect(14 + i * 11, 28 + a * 50 + j * 4.6, 9, 3.6); } });
   put('monitorrueck', 32, 32, (g, w, h) => { g.fillStyle = '#1c2024'; g.fillRect(0, 0, w, h); });
 
+  pack();
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.anisotropy = aniso; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
   return { tex, rect: (n) => { if (!rects[n]) throw new Error('Kein Atlasbild ' + n); return rects[n]; } };
 }

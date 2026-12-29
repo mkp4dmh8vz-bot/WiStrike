@@ -91,7 +91,7 @@ async function start(kind, code) {
   if (session) return;
   const s = session = { kind, busy: true, code: null };
   menu.busy(true);
-  const status = (text, art) => { if (session === s) menu.message(text, art === 'fehler' || art === 'error' ? 'error' : art === 'warn' ? 'warn' : 'info'); };
+  const status = (text, art) => { if (session === s) menu.message(text, { schlecht: 'error', gut: 'ok', warn: 'warn' }[art] || 'info'); };
   try {
     status('Anlage wird geladen');
     const timer = setInterval(() => { const all = Object.keys(parts).reduce((a, k) => a + parts[k] * weight[k], 0); if (all < 0.999) menu.message('Anlage wird geladen', 'info', all); }, 200);
@@ -101,7 +101,7 @@ async function start(kind, code) {
     const m = settings.match;
     if (kind === 'join') {
       status(`Verbinde mit Raum ${code}`);
-      s.transport = await E.joinRoom({ code, onStatus: status, ...netTest() });
+      s.transport = await E.joinRoom({ code, onStatus: status });
       s.code = code;
     } else {
       const lb = E.createLoopback();
@@ -109,7 +109,7 @@ async function start(kind, code) {
       let hostSide = lb.host;
       if (kind === 'host') {
         status('Raum wird geöffnet');
-        s.net = await E.hostRoom({ code: params.get('raum') || undefined, onStatus: status, ...netTest() });
+        s.net = await E.hostRoom({ code: params.get('raum') || undefined, onStatus: status });
         s.code = s.net.code; hostSide = E.mergeTransports(lb.host, s.net);
       }
       const world = new E.World(mapData);
@@ -136,7 +136,6 @@ async function start(kind, code) {
     menu.message(/dynamically imported|module script/i.test(e.message) ? 'Dieser Teil fehlt in der Testversion noch. „Allein gegen Bots“ geht schon.' : e.message || 'Das hat nicht geklappt.', 'error');
   }
 }
-const netTest = () => (params.has('vermittler') ? { config: { peerjs: params.get('vermittler') } } : {});
 const until = (f, ms) => new Promise((ok, no) => { const t0 = performance.now(); (function p() { if (f()) ok(); else if (performance.now() - t0 > ms) no(new Error('Zeit abgelaufen')); else setTimeout(p, 30); })(); });
 let navCache = null;
 async function loadNav(world) {
@@ -147,7 +146,7 @@ async function loadNav(world) {
 
 function cleanup(s) {
   running = false;
-  try { s.ticker?.stop(); s.client?.dispose?.(); s.server?.dispose?.(); s.scene?.dispose(); s.transport?.close?.(); s.net?.close?.(); } catch (e) { console.warn(e); }
+  for (const f of [() => s.ticker?.stop(), () => s.client?.dispose?.(), () => s.server?.dispose?.(), () => s.scene?.dispose(), () => s.transport?.close?.(), () => s.net?.close?.()]) { try { f(); } catch (e) { console.warn('[ende]', e); } }
   if (session === s) session = null;
 }
 function end(text = 'Spiel verlassen', art = 'info') {

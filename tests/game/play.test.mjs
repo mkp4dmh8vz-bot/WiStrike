@@ -69,7 +69,7 @@ test('Entschärfen durch einen Menschen und durch einen Bot', () => {
     Object.assign(a, { x: 9.5, y: 0, z: -7 }); s.bomb.carrier = a.id; s.bomb.planted(a);
     for (const p of s.players) if (p.team === 'a') s.combat.kill(p, { weapon: 'fall' });
     if (human) { g.client.me.inv.kit = g.me().inv.kit = true; place(g, 9.5, 0, -6.4); g.input.hold('use'); g.run(1); assert.equal(g.client.view.me.progress.kind, 'defuse'); g.run(4.6); }
-    else { for (const p of s.bots.list) delete p.brain.act; until(g, () => g.client.view.phase !== 'planted', 39); }
+    else { for (const p of s.bots.list) delete p.brain.act; until(g, () => g.client.view.phase === 'end', 39); }
     until(g, () => g.client.view.phase === 'end', 2); assert.equal(g.client.view.reason, 'defuse'); assert.equal(g.client.view.winner, 'd');
   }
 });
