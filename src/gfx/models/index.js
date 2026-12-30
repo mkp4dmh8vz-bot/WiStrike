@@ -5,6 +5,7 @@ import { loadShared } from './material.js';
 import { loadWeapon, loadGLB, asset, nodes } from './loader.js';
 import { ViewModel } from './viewmodel.js';
 import { Character, loadCharacters } from './character.js';
+import { Twin, loadTwins } from './twin.js';
 import { Effects } from './effects.js';
 
 const FIRST = ['cutter', 'kp9', 'wp45'];                                       // Startwaffen, vor dem Spielbeginn fertig
@@ -29,6 +30,7 @@ export async function loadModels({ gfx, onProgress } = {}) {
 
   // Rest im Hintergrund, eine Waffe nach der anderen
   (async () => { for (const id of new Set([...ORDER, ...WEAPON_LIST])) { try { await loadWeapon(id, 'view'); } catch { /* fehlt noch */ } await new Promise((r) => setTimeout(r, 30)); } })();
+  let twins = 'lädt'; loadTwins().then(() => { twins = 'da'; }).catch((e) => { twins = 'fehlt'; console.warn('Zwillinge fehlen', e.message); });
 
   const models = {
     worldWeapon(id) { const g = new THREE.Group(); g.name = id; if (world[id]) g.add(world[id].clone()); return g; },
@@ -37,6 +39,7 @@ export async function loadModels({ gfx, onProgress } = {}) {
     icon: (id) => asset(`icons/${id === 'helm' ? 'vesthelm' : id}.webp`),
     killIcon: (id) => asset(`icons/kill/${id}.webp`),
     createCharacter: (team) => new Character(team, models),
+    createTwin: (i) => (twins === 'da' ? new Twin(i, models) : twins === 'lädt' ? null : undefined),   // null: lädt noch, undefined: fehlt
     createViewModel: () => { const v = new ViewModel({ gfx, arms: armsGltf, models }); shared.view = v; return v; },
     createEffects: ({ world: w } = {}) => new Effects({ gfx, world: w, shared, models }),
     weapons: WEAPONS,

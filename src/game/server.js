@@ -13,6 +13,7 @@ import { Grenades } from './grenades.js';
 import { Drops } from './drops.js';
 import { Vision, updateSpotted } from './vision.js';
 import { BotManager } from './bots.js';
+import { Twins } from './twins.js';
 import { startInventory, packInventory, makeGun, owns, removeGrenade } from './inventory.js';
 import { checkBuy, pickTeam, fallDamage, TEAM_SIZE } from './rules.js';
 import { PROTOCOL, cleanName, cleanChat, readFire, readThrow, num, isNum, vec, packPos } from './protocol.js';
@@ -31,6 +32,7 @@ export function readOptions(o = {}, old = {}) {
     botLevel: Math.round(num(v.botLevel, 0, 3, 1)),
     friendlyFire: !!v.friendlyFire,
     autoStart: !!v.autoStart,     // nur für Tests: Partie beginnt auch ohne Menschen
+    twins: v.twins === 'nah' ? 'nah' : 'halle',   // 'nah': Die Zwillinge schlafen beim Einstieg direkt vor dem Spieler, zum Ausprobieren
   };
 }
 
@@ -50,6 +52,7 @@ export class GameServer {
     this.bomb = new Bomb(this);
     this.match = new Match(this);
     this.bots = new BotManager(this);
+    this.twins = new Twins(this);
     transport.onPeer?.((peer) => this.onPeer(peer));
     transport.onLeave?.((peer) => this.onLeave(peer));
     transport.onMessage((peer, msg, reliable) => { if (!this.closed) this.onMessage(peer, msg, reliable); });
@@ -89,6 +92,7 @@ export class GameServer {
     this.grenades.update(t, TICK);
     this.drops.update(t, TICK);
     this.bomb.update(t);
+    this.twins.update(t, TICK);
     for (const p of this.players) if (p.alive) {
       p.remember(t);
       if (p.y < this.map.bounds.min[1] - 6) this.combat.accident(p, 'fall');
@@ -154,7 +158,7 @@ export class GameServer {
       roster: this.players.map((q) => this.rosterRow(q)), bomb: this.bomb.info(),
       drops: this.drops.list.map((d) => this.drops.pack(d)),
       effects: [...this.grenades.smokes, ...this.grenades.fires].map((e) => ({ gid: e.gid, w: e.type, p: packPos(e), radius: e.radius, duration: Math.max(0.1, e.until - t) })),
-      dead: this.players.filter((q) => q.team && !q.alive).map((q) => q.id),
+      dead: this.players.filter((q) => q.team && !q.alive).map((q) => q.id), twins: this.twins.pack(),
     });
   }
 
@@ -244,7 +248,7 @@ export class GameServer {
     }
     return best;
   }
-  clearField() { this.drops.clear(); this.grenades.clear(); this.bomb.reset(); this.bomb.tell('reset'); for (const p of this.players) p.use = null; }
+  clearField() { this.drops.clear(); this.grenades.clear(); this.bomb.reset(); this.bomb.tell('reset'); this.twins.scatter(); for (const p of this.players) p.use = null; }
 
   // ================================================================ Kaufen und Ablegen
 
@@ -397,8 +401,11 @@ function shuffle(a) {
 const HANDLERS = {
   team: (s, p, m) => s.setTeam(p, m.team),
   ready: (s, p, m) => { if (m.n === p.life && isNum(m.t)) { p.waiting = false; p.stateTime = Math.min(m.t, s.time); } },
-  fire: (s, p, m) => { const f = readFire(m); if (f) s.combat.reported(p, f); },
-  slash: (s, p, m) => s.combat.slash(p, { heavy: !!m.heavy, fast: !!m.fast, back: !!m.back, part: typeof m.part === 'string' ? m.part : 'chest', target: s.byId.get(m.id) }),
+  fire: (s, p, m) => { const f = readFire(m); if (f && s.combat.reported(p, f)) s.twins.shot(p, f); },
+  slash: (s, p, m) => {
+    s.combat.slash(p, { heavy: !!m.heavy, fast: !!m.fast, back: !!m.back, part: typeof m.part === 'string' ? m.part : 'chest', target: s.byId.get(m.id) });
+    if (p.lastSlash === s.time) s.twins.slash(p);         // Hieb wurde angenommen
+  },
   select: (s, p, m) => { if (p.alive && owns(p.inv, m.w)) { p.weapon = m.w; s.broadcast({ m: 'select', id: p.id, w: m.w }, p.peer); if (p.use && m.w !== 'bomb') s.stopUse(p); } },
   reload: (s, p, m) => reloadStep(s, p, m),
   throw: (s, p, m) => {

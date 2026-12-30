@@ -128,6 +128,9 @@ export class Effects {
   sparks({ x, y, z }) { this.sparkBurst(x, y, z, 0, 0.6, 0, 16, 1.1); }
   blood({ x, y, z, dx = 0, dy = 0, dz = 0 }) { for (let i = 0; i < 6; i++) this.mat.add({ x, y, z, vx: dx * rr(0.2, 1.4) + rr(-0.4, 0.4), vy: dy * rr(0.2, 1.4) + rr(-0.2, 0.5), vz: dz * rr(0.2, 1.4) + rr(-0.4, 0.4), drag: 5, grav: 1.6, life: rr(0.18, 0.40), size: rr(0.04, 0.09), grow: 0.35, r: 0.26, g: 0.020, b: 0.016, a: 0.55, tile: i & 1 }); }
 
+  // Daunen: segeln langsam zu Boden (ein Zwilling wurde getroffen)
+  down({ x, y, z }) { for (let i = 0; i < 14; i++) this.mat.add({ x, y, z, vx: rr(-1.3, 1.3), vy: rr(0.4, 2.0), vz: rr(-1.3, 1.3), drag: 2.6, grav: 0.8, life: rr(1.1, 2.4), size: rr(0.016, 0.034), r: 0.92, g: 0.91, b: 0.86, a: 1, tile: T.splinter, spin: rr(-3, 3) }); }
+
   shell({ x, y, z, dx = 1, dy = 0.5, dz = 0, weapon }) {
     const w = WEAPONS[weapon] || {}, s = this.shells[this.sn]; this.sn = (this.sn + 1) % MAXS; s.life = 5; s.p.set(x, y, z); s.v.set(dx * rr(1.6, 2.6) + rr(-0.3, 0.3), dy * rr(1.4, 2.4) + rr(0.4, 1.1), dz * rr(1.6, 2.6) + rr(-0.3, 0.3)); s.r.set(R() * 6, R() * 6, R() * 6); s.w.set(rr(-20, 20), rr(-20, 20), rr(-20, 20)); s.k = w.cls === 'shotgun' ? 1.9 : w.cls === 'pistol' || w.cls === 'smg' ? 0.72 : w.cls === 'sniper' ? 1.7 : 1.15; s.c.setHex(w.cls === 'shotgun' ? 0xb8291d : 0xd9ab5e); const g = this.world?.ground?.(x, y, z, 12); s.floor = g ? g.y + 0.006 : y - 1.5;
   }

@@ -4,8 +4,10 @@ import { TEAM } from '../core/const.js';
 import { WEAPONS } from '../core/weapons.js';
 import { fovV, wrapAngle } from '../core/mathx.js';
 import { h, text, cls, css, show, euro, clock, icon, keyName } from './dom.js';
+import { TWINS } from '../core/const.js';
 import { createRadar } from './radar.js';
 import { pingFade } from './marks.js';
+import { createBubbles, projector } from './bubbles.js';
 
 export function createHud({ root, bus, settings, mapData }) {
   const $ = {};
@@ -13,7 +15,7 @@ export function createHud({ root, bus, settings, mapData }) {
 
   const el = h('div.hud', { hidden: true },
     $.flash = h('div.fx-flash'), $.hurt = h('div.fx-hurt'), $.low = h('div.fx-low'),
-    $.pins = h('div.pins'),
+    $.bubbles = h('div.bubbles'), $.pins = h('div.pins'),
     $.scope = h('div.scope', { hidden: true }, h('i.sx'), h('i.sy'), h('i.sd')),
     $.cross = h('div.cross', h('i.l'), h('i.r'), h('i.t'), h('i.b'), h('i.d'), h('i.l.o'), h('i.r.o')),
     $.hit = h('div.hit', h('i'), h('i'), h('i'), h('i')),
@@ -42,7 +44,7 @@ export function createHud({ root, bus, settings, mapData }) {
     $.fps = h('div.fps', { hidden: true }));
   root.append(el);
 
-  const radar = createRadar($.radar, mapData, settings);
+  const radar = createRadar($.radar, mapData, settings), bubbles = createBubbles($.bubbles);
   const st = { hurt: 0, hit: 0, hitKill: false, dirs: [], money: null, bannerT: 0, noticeT: 0, slotKey: '', armKey: '', chatOpen: false, chatTeam: false, fps: 60 };
 
   // ------------------------------------------------------------ Ereignisse
@@ -60,10 +62,10 @@ export function createHud({ root, bus, settings, mapData }) {
   on('kill', (k) => {
     const names = k.names || {}, teams = k.teams || {};
     const row = h('div.k',
-      k.attacker != null && k.attacker !== k.victim ? nameEl(k.attacker, names[k.attacker], teams[k.attacker]) : null,
+      k.attacker != null && k.attacker !== k.victim ? nameEl(k.attacker, names[k.attacker], teams[k.attacker]) : k.twin != null ? h('span.n.x', TWINS.names[k.twin]) : null,
       k.assist != null ? h('span.plus', '+ ', nameEl(k.assist, names[k.assist], teams[k.assist])) : null,
       k.blind ? icon('blind', 'kill', 'geblendet') : null,
-      icon(k.weapon || 'crush', 'kill', WEAPONS[k.weapon]?.name || 'Unfall'),
+      icon(k.weapon || 'crush', 'kill', WEAPONS[k.weapon]?.name || (k.twin != null ? 'totgequatscht' : 'Unfall')),
       k.smoke ? icon('smoke', 'kill', 'durch Rauch') : null, k.wall ? icon('wall', 'kill', 'durch Wand') : null, k.head ? icon('head', 'kill', 'Kopftreffer') : null,
       nameEl(k.victim, names[k.victim], teams[k.victim]));
     if (st.meId != null && (k.attacker === st.meId || k.assist === st.meId)) row.classList.add('mine');
@@ -145,19 +147,18 @@ export function createHud({ root, bus, settings, mapData }) {
   const pins = new Map();
   function pingPins(view, cam) {
     if (!pins.size && !view.pings.length) return;
-    const W = window.innerWidth, H = window.innerHeight, k = H / 2 / Math.tan((fovV(cam.fov || 90) * Math.PI) / 360), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
+    const W = window.innerWidth, H = window.innerHeight, look = projector(cam, H);
     const line = H * 0.075, atEdge = { left: [], right: [] };           // Marken am selben Rand untereinander setzen
     for (const p of view.pings) {
       let e = pins.get(p.key);
       if (!e) { const far = h('span'); e = { el: $.pins.appendChild(h('div.pin', h('i'), h('div', h('b', p.name), far))), far }; pins.set(p.key, e); }
       e.seen = st.frame;
-      const dx = p.x - cam.x, dy = p.y + 1.2 - cam.y, dz = p.z - cam.z, ahead = -dx * sy - dz * cy, right = dx * cy - dz * sy, deep = ahead * cp + dy * sp;
-      let x = deep > 0.1 ? (right / deep) * k : right < 0 ? -1e5 : 1e5, y = deep > 0.1 ? ((dy * cp - ahead * sp) / deep) * k : 0;
+      let { x, y } = look(p.x, p.y + 1.2, p.z);
       const s = Math.min(1, (W * 0.43) / Math.max(1, Math.abs(x)), (H * 0.36) / Math.max(1, Math.abs(y))); x *= s; y *= s;
       const side = x < -W * 0.429 ? 'left' : x > W * 0.429 ? 'right' : null;
       if (side) { while (atEdge[side].some((q) => Math.abs(q - y) < line)) y -= line / 2; atEdge[side].push(y); }
       e.el.style.transform = `translate(${(W / 2 + x).toFixed(1)}px, ${(H / 2 - y).toFixed(1)}px)`; e.el.style.opacity = pingFade(p).toFixed(2);
-      cls(e.el, 'left', side === 'left'); cls(e.el, 'right', side === 'right'); text(e.far, `${p.place ? p.place + ', ' : ''}${Math.round(Math.hypot(dx, dz))} m`);
+      cls(e.el, 'left', side === 'left'); cls(e.el, 'right', side === 'right'); text(e.far, `${p.place ? p.place + ', ' : ''}${Math.round(Math.hypot(p.x - cam.x, p.z - cam.z))} m`);
     }
     for (const [key, e] of pins) if (e.seen !== st.frame) { e.el.remove(); pins.delete(key); }
   }
@@ -190,7 +191,7 @@ export function createHud({ root, bus, settings, mapData }) {
     }
     st.money = me.money;
     text($.place, me.place || ''); text($.mapKey, `${keyName(settings.binds.map?.[0])} Karte`);
-    pingPins(view, cam);
+    bubbles.update(client, t); pingPins(view, cam);
     show($.buyhint, me.canBuy); if (me.canBuy) text($.buyhint, `${keyName(settings.binds.buy[0])} Kaufmenü${view.phase === 'live' ? ' noch ' + Math.ceil(me.buyLeft) + ' s' : ''}`);
     // Waffe
     const w = WEAPONS[me.weapon], gun = w && w.mag;

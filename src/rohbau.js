@@ -34,7 +34,7 @@ export async function createMapVisual({ gfx, mapData, onProgress }) {
   return { update(t) { for (const { m, g } of mv) { p.hidden = false; m.pose(t, p); g.visible = !p.hidden; g.position.set(p.x, p.y, p.z); } }, setQuality() {}, dispose() { root.removeFromParent(); } };
 }
 
-const TEAM = { a: { cap: 0xa8161c, body: 0x3a3630, leg: 0x2b2a27 }, d: { cap: 0x24345c, body: 0x2f5f8f, leg: 0x27303f } };
+const TEAM = { z0: { cap: 0x46b364, body: 0x66643f, leg: 0x42526a }, z1: { cap: 0xa268d4, body: 0x66643f, leg: 0x42526a }, a: { cap: 0xa8161c, body: 0x3a3630, leg: 0x2b2a27 }, d: { cap: 0x24345c, body: 0x2f5f8f, leg: 0x27303f } };
 export function simpleCharacter(team) {
   const root = new THREE.Group(), C = TEAM[team] || TEAM.a, sm = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
   const M = { head: sm(0xd8a98a), chest: sm(C.body), stomach: sm(C.body), arms: sm(C.body), legs: sm(C.leg) }, unit = new THREE.CapsuleGeometry(1, 1, 4, 10), parts = [];
@@ -55,6 +55,15 @@ export function simpleCharacter(team) {
       if (i === 5) { gun.position.copy(b); gun.rotation.set(s.pitch || 0, s.yaw, 0, 'YXZ'); }
     });
   }, play() {}, die(d) { dead = 0.01; fall = { x: d?.dx || 0, z: d?.dz || 1 }; }, revive() { dead = 0; }, dispose() { root.removeFromParent(); } };
+}
+
+// Zwilling als einfache Figur: kippt beim Einschlafen um, ohne Waffe und ohne Nachtlager
+export function simpleTwin(i) {
+  const c = simpleCharacter('z' + i), root = new THREE.Group(); root.add(c.root); c.root.children[1].visible = false;
+  return { root, update(dt, w) {
+    c.update(dt, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, vx: 0, vz: 0 });
+    c.root.rotation.set((w.tilt * Math.PI) / 2, 0, 0); root.position.set(w.x, w.y + 0.2 * w.tilt, w.z); root.rotation.y = w.yaw;
+  }, dispose() { root.removeFromParent(); } };
 }
 
 export function simpleView(gfx, models) {

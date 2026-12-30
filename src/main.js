@@ -80,6 +80,7 @@ const loading = (async () => {
   models = {
     worldWeapon: (id) => { try { const o = M.worldWeapon?.(id); if (o) return o; } catch { /* einfache Form */ } return R.simpleWeapon(id); },
     createCharacter: (t) => { try { const c = M.createCharacter?.(t); if (c) return c; } catch (e) { warnOnce('figur', e); } return R.simpleCharacter(t); },
+    createTwin: (i) => { try { const c = M.createTwin?.(i); if (c !== undefined) return c; } catch (e) { warnOnce('zwilling', e); } return R.simpleTwin(i); },
     createViewModel: () => { try { const v = M.createViewModel?.(); if (v) return v; } catch (e) { warnOnce('hand', e); } return R.simpleView(gfx, models); },
     createEffects: (o) => { try { const x = M.createEffects?.(o); if (x) return x; } catch (e) { warnOnce('effekte', e); } return R.simpleEffects(gfx, o.world); },
   };
@@ -122,7 +123,7 @@ async function start(kind, code) {
       }
       const world = new E.World(mapData);
       const nav = await loadNav(world);
-      s.server = new E.GameServer({ mapData, world, nav, transport: hostSide, options: { mode: m.mode, roundsToWin: m.roundsToWin, bots: m.bots, botLevel: m.botLevel, friendlyFire: false } });
+      s.server = new E.GameServer({ mapData, world, nav, transport: hostSide, options: { mode: m.mode, roundsToWin: m.roundsToWin, bots: m.bots, botLevel: m.botLevel, friendlyFire: false, twins: params.has('zwillinge') ? 'nah' : undefined } });
       s.ticker = E.createTicker(64, (dt) => { try { part('server', () => s.server.tick(dt)); } catch (e) { console.error('[server]', e); } });
       s.ticker.start();
     }

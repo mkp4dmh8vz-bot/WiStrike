@@ -91,6 +91,7 @@ loadModels({ gfx, onProgress }) → models = {
   muzzle(id) → {x,y,z}              // Mündung in diesen Koordinaten
   icon(id) → URL                    // Seitenansicht als Bild, auch für vest, vesthelm, kit
   createCharacter(team) → Character
+  createTwin(0|1) → { root, bed, update(dt, w), dispose() } | null     // Zwilling. null: lädt noch, undefined: fehlt
   createViewModel() → ViewModel
   createEffects({ world }) → Effects }
 
@@ -109,7 +110,7 @@ ViewModel = { root, setWeapon(id, { team }), play(action, opts), update(dt, m), 
 Effects = { muzzle({weapon,x,y,z,dx,dy,dz,local}), tracer({x,y,z,tx,ty,tz,weapon}), impact({x,y,z,nx,ny,nz,mat,moverId}),
   blood({x,y,z,dx,dy,dz}), shell({x,y,z,dx,dy,dz,weapon}), explode({x,y,z}), bombExplode({x,y,z}),
   smoke({gid,x,y,z,radius,duration}), smokeEnd(gid), fire({gid,x,y,z,radius,duration}), fireEnd(gid),
-  sparks({x,y,z}), update(t, dt), clear() }
+  sparks({x,y,z}), down({x,y,z}) Daunen, update(t, dt), clear() }
 ```
 
 ## 7. Engine (`src/engine/`, Engine-KI)
@@ -184,9 +185,21 @@ client.js   new GameClient({ mapData, world, transport, bus, input, settings, pr
 `client.entities` für die Darstellung:
 ```
 { players: [{ id, team, x,y,z,yaw,pitch,vx,vy,vz,crouch,flags,weapon,alive }],   // ohne die eigene Figur in Ich-Sicht
-  drops: [{ id, weapon, x,y,z,yaw }], grenades: [{ gid, type, x,y,z, spin }], bomb: { visible, x,y,z, planted, blink } }
+  drops: [{ id, weapon, x,y,z,yaw }], grenades: [{ gid, type, x,y,z, spin }], bomb: { visible, x,y,z, planted, blink },
+  twins: [{ id 0|1, name, x,y,z,yaw,vx,vz, state (TWINS), tilt 0 steht … 1 liegt, text, head: {x,y,z}, bed: null | { x,y,z,yaw,age } }] }
 ```
 `client.cmd`: `join(team|'auto')`, `buy(id)`, `drop()`, `chat(text, teamOnly)`, `ping(x, z)` (Rückgabe false = gerade nicht möglich), `spectateNext()`, `admin({ t:'addbot'|'kickbots'|'restart'|'option', … })`.
+
+### Easteregg: die Zwillinge
+
+Lennart und Christian Schlingelbach schlafen in jedem Modus irgendwo in der Halle, jede Runde an einem anderen Platz.
+Trifft ein Mensch einen von ihnen, jagen ihn beide, bis er stirbt: Schaut er weg, kommen sie langsam näher, schaut er hin, erstarren sie. Berührung ist tödlich.
+
+- `game/twins.js` Ablauf beim Host. `game/twins-text.js` alle Sprüche. `game/twins-view.js` ruhige Bewegung beim Mitspieler.
+- `gfx/models/twin.js` Figur (Netz aus `tools/models/build_twins.py`), `ui/bubbles.js` Sprechblasen.
+- Getrennt vom Spiel: keine Kollision, Kugeln fliegen hindurch, Bots beachten sie nicht, keine Punkte und kein Geld. Eigener Zufall, damit gleiche Saat in `tools/game/sim.mjs` weiter dieselbe Partie ergibt.
+  Ein Fehler darin schaltet nur die Zwillinge ab (`Twins.safe`).
+- Zum Ausprobieren: `?zwillinge` in der Adresse des Hosts, dann liegen beide nach jedem Einstieg direkt vor dem Spieler.
 
 ## 9. Ereignisse auf dem Bus
 
@@ -204,7 +217,7 @@ Sendet `GameClient`, hören tun Sound, Effekte und HUD. `id` = Spieler, `local: 
 | `jump`, `land` | `{ id, local, mat, speed, x,y,z }` |
 | `hurt` | `{ id, local, attacker, dmg, hp, part, armor, x,y,z, dx,dy,dz }` |
 | `hitmarker` | `{ dmg, part, kill }` eigener Treffer |
-| `kill` | `{ victim, attacker, assist, weapon, head, wall, smoke, blind, x,y,z, dx,dz, part, names:{…}, teams:{…} }` |
+| `kill` | `{ victim, attacker, assist, weapon, head, wall, smoke, blind, x,y,z, dx,dz, part, names:{…}, teams:{…}, twin? }` twin = Nummer des Zwillings, wenn einer von ihnen es war |
 | `spawn` | `{ id, local, team, x,y,z }` |
 | `throw` | `{ id, local, gid, type, x,y,z }` |
 | `bounce` | `{ gid, type, mat, speed, x,y,z }` |
@@ -218,6 +231,7 @@ Sendet `GameClient`, hören tun Sound, Effekte und HUD. `id` = Spieler, `local: 
 | `crush` | `{ id, local, x,y,z }` von der Anlage erfasst |
 | `chat` | `{ id, name, team, text, teamOnly }` |
 | `ping` | `{ id, local, name, place, x,y,z }` Stelle auf der Karte, nur vom eigenen Team |
+| `puff` | `{ x,y,z }` ein Zwilling wurde getroffen |
 | `notice` | `{ text, kind: 'info'|'gut'|'schlecht'|'bombe', time }` |
 | `join`, `leave` | `{ id, name, bot }` |
 | `ui` | `{ kind: 'hover'|'click'|'open'|'close'|'deny' }` sendet das HUD |

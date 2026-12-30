@@ -195,7 +195,8 @@ def write(G, root, name, parts, joints, skin):
     idx, first = glb.weld([(p, 1e6), (n, 300), (mt, 1)]); mesh = G.mesh(name, p[first], n[first], idx, None, mt[first], o[first], ww[first]); G.node(name, root, mesh=mesh, skin=skin)
 
 
-for team in [a for a in sys.argv[1:] if a in 'ad'] or ['a', 'd']:
-    bpy.ops.wm.read_factory_settings(use_empty=True); Q.lod = 0; fig = Fig(); v, f = body(team); W = weights(v, f); v, f, W, m = colorize(v, f, W, team); fig.put(v, f, m, W); nb = len(f); head(fig, team); nh = sum(len(x) for x in fig.F) - nb; cap(fig, team); nc = sum(len(x) for x in fig.F) - nb - nh; gear(fig, team); P = fig.done(); P[5] = vertex_ao(P[0], P[1], P[2], 0.16, 36); pk = Fig(); backpack(pk); K = pk.done(); K[5] = vertex_ao(K[0], K[1], K[2], 0.10, 24)
-    G = glb.Glb(); root = G.node('figur_' + team); ids = [G.node(n, root, p) for n, p in BONES]; ibm = [np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [-p[0], -p[1], -p[2], 1]]) for _, p in BONES]; sk = G.skin(ids, ibm); write(G, root, 'koerper', P, ids, sk); write(G, root, 'rucksack', K, ids, sk); raw = os.path.join(TMP, f'char_{team}.glb'); G.save(raw)
-    print(f'Figur {team}: {len(P[1])} Dreiecke (Körper {nb}, Kopf {nh}, Cap {nc}), Rucksack {len(K[1])},', pack(raw, os.path.join(ROOT, f'assets/models/characters/char_{team}.glb')), flush=True)
+if __name__ == '__main__':
+    for team in [a for a in sys.argv[1:] if a in 'ad'] or ['a', 'd']:
+        bpy.ops.wm.read_factory_settings(use_empty=True); Q.lod = 0; fig = Fig(); v, f = body(team); W = weights(v, f); v, f, W, m = colorize(v, f, W, team); fig.put(v, f, m, W); nb = len(f); head(fig, team); nh = sum(len(x) for x in fig.F) - nb; cap(fig, team); nc = sum(len(x) for x in fig.F) - nb - nh; gear(fig, team); P = fig.done(); P[5] = vertex_ao(P[0], P[1], P[2], 0.16, 36); pk = Fig(); backpack(pk); K = pk.done(); K[5] = vertex_ao(K[0], K[1], K[2], 0.10, 24)
+        G = glb.Glb(); root = G.node('figur_' + team); ids = [G.node(n, root, p) for n, p in BONES]; ibm = [np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [-p[0], -p[1], -p[2], 1]]) for _, p in BONES]; sk = G.skin(ids, ibm); write(G, root, 'koerper', P, ids, sk); write(G, root, 'rucksack', K, ids, sk); raw = os.path.join(TMP, f'char_{team}.glb'); G.save(raw)
+        print(f'Figur {team}: {len(P[1])} Dreiecke (Körper {nb}, Kopf {nh}, Cap {nc}), Rucksack {len(K[1])},', pack(raw, os.path.join(ROOT, f'assets/models/characters/char_{team}.glb')), flush=True)

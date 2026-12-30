@@ -8,6 +8,7 @@ import { createMotor, stepMotor } from '../engine/motor.js';
 import { encodeStates, decodeStates, isStates } from '../engine/net/codec.js';
 import { Hands } from './hands.js';
 import { Remotes } from './remotes.js';
+import { TwinsView } from './twins-view.js';
 import { Flight, throwVelocity, throwOrigin } from './flight.js';
 import { startInventory, mergeInventory, idInSlot, owns } from './inventory.js';
 import { traceBullet, isBackstab } from './damage.js';
@@ -31,6 +32,7 @@ export class GameClient {
     this.remotes = new Remotes({ world, emit: (n, d) => bus.emit(n, d), isLocal: (id) => this.isLocal(id) });
     this.drops = new Map(); this.flights = new Map(); this.effects = new Map();
     this.pings = []; this.pingKey = 0; this.pingAt = -9; this.pingTeam = null;
+    this.twins = new TwinsView();
     // Bühnen, Stege und Leitstand: Ein Ping dort liegt oben, sonst auf dem Hallenboden
     this.decks = mapData.colliders.filter((c) => !c.clip && !c.ramp && c.max[1] > 2.5 && c.max[1] < 4.6 && c.max[1] - c.min[1] < 0.6 && c.max[0] - c.min[0] > 1 && c.max[2] - c.min[2] > 1);
     this.bomb = { state: 'none', id: null, site: null, x: 0, y: 0, z: 0, mover: -1, rx: 0, ry: 0, rz: 0, until: 0, nextBeep: 0, beepAt: -9 };
@@ -44,7 +46,7 @@ export class GameClient {
     this.eye = { x: 0, y: 0, z: 0 };
     this.camera = { x: 0, y: 3, z: 0, yaw: 0, pitch: 0, roll: 0, fov: settings?.fov || 90, firstPerson: false, bodyId: null };
     this.viewmodel = { speed: 0, onGround: true, crouch: 0, walk: false, dyaw: 0, dpitch: 0, zoom: 0, recoilUp: 0, recoilSide: 0, visible: false, weapon: 'cutter' };
-    this.entities = { players: [], drops: [], grenades: [], bomb: { visible: false, x: 0, y: 0, z: 0, planted: false, blink: false } };
+    this.entities = { players: [], drops: [], grenades: [], bomb: { visible: false, x: 0, y: 0, z: 0, planted: false, blink: false }, twins: [] };
     this.view = this.emptyView();
     this.cmd = this.makeCommands();
     transport.onMessage((peer, msg) => { if (!this.closed) this.onMessage(msg); });
@@ -93,6 +95,7 @@ export class GameClient {
     const inp = this.lastInput = this.input?.poll?.() || IDLE;
     this.pressed = inp.pressed || new Set();
     this.remotes.update(t, dt);
+    this.twins.update(t, dt); this.entities.twins = this.twins.list;
     this.updateBomb(t);
     if (me.alive) this.play(t, dt, inp); else this.watch(t, dt, inp);
     this.updateFlights(t);
@@ -299,7 +302,7 @@ export class GameClient {
     const died = me.died;
     if (died && t - died.t < FLOW.deathCam && !died.skip) {
       // Kurz auf den Schützen schauen
-      const k = died.by != null ? this.remotes.get(died.by)?.e : null;
+      const k = died.by != null ? this.remotes.get(died.by)?.e : this.twins.list[died.twin];
       c.firstPerson = false; c.bodyId = this.id; c.roll = 0; c.fov = damp(c.fov, this.settings?.fov || 90, 12, dt);
       c.x = died.x; c.z = died.z; c.y = damp(c.y, died.y + 0.5, 4, dt);
       if (k) { const from = { x: c.x, y: c.y, z: c.z }, q = 1 - Math.exp(-7 * dt); c.yaw = lerpAngle(c.yaw, yawTo(from, k), q); c.pitch = lerp(c.pitch, Math.atan2(k.y + 1.3 - c.y, Math.hypot(k.x - c.x, k.z - c.z)), q); }
@@ -506,6 +509,7 @@ const MESSAGES = {
     if (m.bomb.state === 'planted') c.bomb.nextBeep = c.net.now();
     m.drops.forEach((d) => c.addDrop(d));
     for (const e of m.effects) { c.effects.set(e.gid, e); c.bus.emit('explode', { gid: e.gid, type: e.w, ...vec(e.p), radius: e.radius, duration: e.duration, late: true }); }
+    c.twins.take(m.twins, c.net.now());
     c.bus.emit('round', { ...c.info });
     if (c.wishTeam) c.send({ m: 'team', team: c.wishTeam });
   },
@@ -591,14 +595,14 @@ const MESSAGES = {
     if (m.victim === c.id) {
       const g = me.motor;
       me.alive = false; me.hp = 0; me.using = null;
-      me.died = { t: c.net.now(), by: m.attacker === c.id ? null : m.attacker, x: g.x, y: g.y, z: g.z, skip: false };
+      me.died = { t: c.net.now(), by: m.attacker === c.id ? null : m.attacker, twin: m.twin, x: g.x, y: g.y, z: g.z, skip: false };
       // Die eigene Figur liegt jetzt sichtbar in der Welt
       c.remotes.spawn(c.id, me.team, g, me.yaw, c.hands.id);
       const r = c.remotes.get(c.id); r.mover = g.moverId ?? -1;
       if (r.mover >= 0) { const v = c.world.mover(r.mover); r.ox = g.x - v.x; r.oy = g.y - v.y; r.oz = g.z - v.z; }
     }
     c.remotes.die(m.victim);
-    c.bus.emit('kill', { victim: m.victim, attacker: m.attacker, assist: m.assist, weapon: m.weapon, head: m.head, wall: m.wall, smoke: m.smoke, blind: m.blind, part: m.part, ...p, dx: m.d[0], dz: m.d[1], names: m.names, teams: m.teams });
+    c.bus.emit('kill', { victim: m.victim, attacker: m.attacker, assist: m.assist, weapon: m.weapon, head: m.head, wall: m.wall, smoke: m.smoke, blind: m.blind, part: m.part, ...p, dx: m.d[0], dz: m.d[1], names: m.names, teams: m.teams, twin: m.twin });
   },
   crush: (c, m) => c.bus.emit('crush', { id: m.id, local: m.id === c.id, ...vec(m.p) }),
   bomb(c, m) {
@@ -621,6 +625,8 @@ const MESSAGES = {
     const q = { key: ++c.pingKey, id: m.id, name: c.roster.get(m.id)?.name || '', place: (c.map.places || []).find((b) => inPlace({ x: p.x, y: p.y + 0.1, z: p.z }, b))?.name || '', ...p, at: c.net.now(), age: 0 };
     c.pings.push(q); c.bus.emit('ping', { id: m.id, local: m.id === c.id, name: q.name, place: q.place, ...p });
   },
+  twins: (c, m) => c.twins.take(m.l, c.net.now()),
+  puff: (c, m) => c.bus.emit('puff', vec(m.p)),
   notice: (c, m) => c.bus.emit('notice', { text: m.text, kind: m.kind, time: m.time }),
   spotted(c, m) { c.spotted = new Set(m.ids); },
 };

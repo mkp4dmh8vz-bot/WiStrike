@@ -162,7 +162,8 @@ export class Combat {
     else if (q.bot) s.bots.hurt(q, by, d);
   }
 
-  kill(q, { by = null, weapon, part = 'chest', head = false, wall = false, smoke = false, dir = { x: 0, y: 0, z: 0 } }) {
+  // twin: Nummer des Zwillings, wenn einer von ihnen es war (Easteregg)
+  kill(q, { by = null, weapon, part = 'chest', head = false, wall = false, smoke = false, dir = { x: 0, y: 0, z: 0 }, twin }) {
     const s = this.s, t = s.time, round = s.match.mode === 'bomb' && s.match.phase !== 'warmup';
     if (!q.alive) return;
     q.alive = false; q.hp = 0; q.d++; q.respawnAt = t + RULES.dmRespawn;
@@ -182,7 +183,7 @@ export class Combat {
     const names = { [q.id]: q.name }, teams = { [q.id]: q.team };
     for (const p of [killer, assist]) if (p) { names[p.id] = p.name; teams[p.id] = p.team; }
     s.broadcast({ m: 'kill', victim: q.id, attacker: killer ? killer.id : by === q ? q.id : null, assist: assist ? assist.id : null, weapon, head, wall, smoke, blind, part,
-      p: packPos(q), d: [dir.x, dir.z], names, teams });
+      p: packPos(q), d: [dir.x, dir.z], names, teams, twin });
     s.stats?.kill(killer, q, weapon, { head, wall });
     s.dropAll(q);
     s.rosterDirty = true;

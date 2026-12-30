@@ -11,6 +11,7 @@ export function createScene({ gfx, models, bus, world, mapData }) {
   const chars = new Map();      // id -> { c, team, alive, seen }
   const drops = new Map();      // id -> { o, weapon, seen }
   const nades = new Map();
+  const twins = [];             // Easteregg: die beiden Schlafmützen
   const group = new THREE.Group(); group.name = 'spiel'; scene.add(group);
   let bombMesh = null, bombLamp = null, client = null, viewWeapon = '', viewTeam = '';
   const tmp = new THREE.Vector3(), dir = new THREE.Vector3(), eject = new THREE.Vector3();
@@ -76,6 +77,7 @@ export function createScene({ gfx, models, bus, world, mapData }) {
     else if (e.type === 'flash') effects.muzzle({ weapon: 'flash', x: e.x, y: e.y, z: e.z, dx: 0, dy: 1, dz: 0, local: false, big: true });
     else effects.explode(e);
   });
+  on('puff', (e) => effects.down?.(e));
   on('effectend', (e) => { effects.smokeEnd(e.gid); effects.fireEnd(e.gid); });
   on('bomb', (e) => {
     if (e.state === 'explode') effects.bombExplode(e);
@@ -104,6 +106,16 @@ export function createScene({ gfx, models, bus, world, mapData }) {
       e.c.update(dt, p);
     }
     for (const [id, e] of chars) if (e.seen !== frame) { e.c.root.removeFromParent(); e.c.dispose?.(); chars.delete(id); }
+
+    // Zwillinge: ab 60 m Abstand zu klein, um sie zu zeichnen
+    for (const w of ent.twins) {
+      const c = twins[w.id] || (twins[w.id] = models.createTwin?.(w.id) || null); if (!c) continue;      // lädt noch
+      if (!c.root.parent) { group.add(c.root); if (c.bed) group.add(c.bed); }
+      const near = Math.hypot(w.x - cam.x, w.z - cam.z) < 60; c.root.visible = near;
+      c.update(dt, w);
+      if (c.bed && !near) c.bed.visible = false;
+    }
+    if (!ent.twins.length) for (const c of twins) if (c) { c.root.removeFromParent(); c.bed?.removeFromParent(); }
 
     // Eigene Hände und Waffe
     const who = cl.view.spectate || cl.view.me, w = who.weapon, team = who.team || 'a';
@@ -140,6 +152,6 @@ export function createScene({ gfx, models, bus, world, mapData }) {
 
   return {
     update, effects, view, chars,
-    dispose() { offs.forEach((f) => f()); effects.clear(); for (const e of chars.values()) { e.c.root.removeFromParent(); e.c.dispose?.(); } chars.clear(); group.removeFromParent(); view.root.removeFromParent(); },
+    dispose() { offs.forEach((f) => f()); effects.clear(); for (const e of chars.values()) { e.c.root.removeFromParent(); e.c.dispose?.(); } chars.clear(); for (const c of twins) c?.dispose?.(); group.removeFromParent(); view.root.removeFromParent(); },
   };
 }

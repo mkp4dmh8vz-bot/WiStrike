@@ -18,6 +18,11 @@ console.log('Wirt', JSON.stringify(await st(A))); console.log('Gast', JSON.strin
 console.log('Weg:', await B.evaluate(() => __ws.session.transport.kind()), '| Pausenmenü beim Wirt:', await A.evaluate(() => __ws.session.net.paths().map((p) => p.name + ' ' + p.state).join(', '))); console.log('Chat beim Wirt:', await A.evaluate(() => document.querySelector('.chat').textContent));
 await B.evaluate(() => __ws.session.client.cmd.ping(0, 0)); await A.waitForTimeout(1200); const pings = (p) => p.evaluate(() => __ws.session.client.view.pings.length); console.log('Ping des Gasts: beim Gast', await pings(B), '(soll 1), beim Wirt auf der anderen Seite', await pings(A), '(soll 0)');
 await A.waitForTimeout(12000); console.log('Wirt', JSON.stringify(await st(A))); console.log('Gast', JSON.stringify(await st(B)));
+// Easteregg: Beide Browser sehen die Zwillinge am selben Ort, und wenn der Gast einen trifft, wachen sie bei beiden auf
+const twins = (p) => p.evaluate(() => __ws.session.client.entities.twins.map((w) => `${w.name.split(' ')[0]} ${w.x.toFixed(1)} ${w.z.toFixed(1)} ${['schläft', 'steht', 'läuft', 'erstarrt'][w.state]}`).join(', '));
+console.log('Zwillinge beim Wirt:', await twins(A), '| beim Gast:', await twins(B));
+await A.evaluate(() => { const s = __ws.session.server, g = s.players.find((q) => q.name === 'Gast'), w = s.twins.list[0]; if (g?.alive) s.twins.hit(w, g, w); });
+await A.waitForTimeout(3500); console.log('Vom Gast geweckt, beim Wirt:', await twins(A), '| beim Gast:', await twins(B), '| Hinweis beim Gast:', await B.evaluate(() => document.querySelector('.notice').textContent));
 if (out) { await A.screenshot({ path: path.join(out, 'mp-wirt.png') }); await B.screenshot({ path: path.join(out, 'mp-gast.png') }); }
 await A.close(); await B.waitForTimeout(11000); console.log('Nach Abgang des Wirts, Gast sieht:', JSON.stringify(await st(B)), '|', await B.evaluate(() => document.querySelector('.msg').textContent));
 await browser.close(); srv.kill(); process.exit(0);

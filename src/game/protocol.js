@@ -26,10 +26,12 @@
 // Server -> Client
 //   welcome, full, bye, roster, phase, spawn, inv, shot, slash, select, reload, throw, bounce, explode, effectend,
 //   hurt, kill, bomb, drop, dropmove, dropgone, pickup, buy, chat, ping, notice, spotted, joined, left
+//   twins   { l: [[x, y, z, yaw, Haltung, Spruch], …] }   Lage der Zwillinge (Easteregg), leer = es gibt sie nicht
+//   puff    { p: [x,y,z] }                  ein Zwilling wurde getroffen, ein paar Daunen fliegen
 import { WEAPONS } from '../core/weapons.js';
 import { FLOW } from './tuning.js';
 
-export const PROTOCOL = 2;      // erhöhen, wenn sich Nachrichten oder die Map ändern. Alte Seiten werden dann abgewiesen.
+export const PROTOCOL = 3;      // erhöhen, wenn sich Nachrichten oder die Map ändern. Alte Seiten werden dann abgewiesen.
 
 // ------------------------------------------------------------------ Texte säubern
 

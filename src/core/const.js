@@ -3,7 +3,7 @@
 // Achsen: +X = Osten, +Y = oben, +Z = Süden.
 // yaw 0 schaut nach -Z (Norden), positives yaw dreht nach links. pitch > 0 schaut nach oben.
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 export const TEAM = {
   a: { id: 'a', name: 'Saboteure', short: 'SAB', color: '#e8a33d', role: 'Angreifer' },
@@ -105,6 +105,13 @@ export const PING = {
   time: 8,               // so lange (s) ist ein Ping zu sehen
   max: 3,                // so viele kann ein Spieler gleichzeitig setzen, der älteste verschwindet
   gap: 0.3,              // Mindestabstand zwischen zwei Pings eines Spielers (s)
+};
+
+// Easteregg: zwei Zwillinge, die irgendwo in der Halle schlafen (Ablauf in game/twins.js, Texte in game/twins-text.js)
+export const TWINS = {
+  names: ['Lennart Schlingelbach', 'Christian Schlingelbach'],
+  speed: [0.8, 2],                         // so schnell (m/s) schleichen sie hinter dir her: beim Loslaufen und nach zwei Sekunden
+  sleep: 0, up: 1, hunt: 2, still: 3,      // Haltung: liegt und schläft, steht herum, läuft, erstarrt unter deinem Blick
 };
 
 export const NET = {

@@ -71,6 +71,20 @@ export const PALETTE = [
   P('seam_d', 0x3d5288, 0.0, 0.80, 0, 0.0, 0, 0.0),
   P('jacket_a', 0x3a352e, 0.0, 0.92, 4, 1.0, 0, 0.0),
   P('rig_a', 0x27241f, 0.0, 0.90, 4, 1.0, 0, 0.0),
+  // Die Zwillinge und ihr Nachtlager. hat_z1 trägt Lennart, hat_z2 Christian (getauscht wird in twin.js)
+  P('parka_z', 0x66643f, 0.0, 0.94, 4, 1.0, 0, 0.0),
+  P('patch_z1', 0x3d6480, 0.0, 0.92, 4, 1.0, 0, 0.0),
+  P('patch_z2', 0x8b4a2c, 0.0, 0.92, 4, 1.0, 0, 0.0),
+  P('jeans_z', 0x42526a, 0.0, 0.93, 4, 1.0, 0, 0.0),
+  P('hat_z1', 0x46b364, 0.0, 0.95, 4, 1.0, 0, 0.0),
+  P('hat_z2', 0xa268d4, 0.0, 0.95, 4, 1.0, 0, 0.0),
+  P('wool_z', 0xe4ddca, 0.0, 0.95, 4, 1.0, 0, 0.0),
+  P('beard_z', 0x6f5a43, 0.0, 0.88, 4, 1.0, 0, 0.0),
+  P('glove_z', 0x55504a, 0.0, 0.92, 4, 0.8, 0, 0.0),
+  P('rope_z', 0xb79a63, 0.0, 0.90, 4, 1.0, 0, 0.0),
+  P('bag_z', 0x1f6d7d, 0.0, 0.72, 4, 0.6, 0, 0.0),
+  P('lining_z', 0xd08a3c, 0.0, 0.85, 4, 0.8, 0, 0.0),
+  P('boot_z', 0x5f6a72, 0.0, 0.70, 2, 1.0, 2, 0.30),
 ];
 
 export const MAT = Object.fromEntries(PALETTE.map((p, i) => [p.name, i]));

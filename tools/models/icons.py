@@ -1,5 +1,5 @@
 # Macht aus den gerenderten PNG die Symbole: assets/icons/<id>.webp (384x160) und assets/icons/kill/<id>.webp (weiße Silhouette 192x64),
-# dazu die kleinen Zeichen head, wall, smoke, blind, crush, fall.   Aufruf: python tools/models/icons.py <png-ordner>
+# dazu die kleinen Zeichen head, wall, smoke, blind, crush, fall, zwilling.   Aufruf: python tools/models/icons.py <png-ordner>
 import os, sys, math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -23,7 +23,9 @@ def smoke(d, q): [circ(d, x, y, r) for x, y, r in ((20, 38, 13), (33, 27, 15), (
 def blind(d, q): d.polygon(q(*[(32 + math.cos(t) * 28, 32 - math.sin(t) * 15) for t in np.linspace(0, 6.28, 40)]), fill=255); circ(d, 32, 32, 11, 0); circ(d, 32, 32, 6); d.line(q((10, 56), (56, 8)), fill=0, width=11 * S); d.line(q((10, 56), (56, 8)), fill=255, width=5 * S)
 def crush(d, q): d.rectangle([8 * S, 4 * S, 56 * S, 16 * S], fill=255); d.rectangle([27 * S, 14 * S, 37 * S, 24 * S], fill=255); d.polygon(q((20, 23), (44, 23), (32, 34)), fill=255); circ(d, 32, 43, 5.5); d.rounded_rectangle([12 * S, 49 * S, 52 * S, 57 * S], radius=4 * S, fill=255)
 def fall(d, q): circ(d, 40, 14, 7); d.line(q((36, 22), (26, 38), (38, 46), (32, 60)), fill=255, width=7 * S, joint='curve'); d.line(q((34, 25), (18, 20), (10, 30)), fill=255, width=5 * S, joint='curve'); d.line(q((34, 26), (48, 34), (56, 26)), fill=255, width=5 * S, joint='curve')
-for n, f in (('head', head), ('wall', wall), ('smoke', smoke), ('blind', blind), ('crush', crush), ('fall', fall)):
+def zwilling(d, q):
+    for x, y, k, w in ((5, 61, 29, 7), (31, 37, 19, 5), (48, 17, 12, 4)): d.line(q((x, y - k), (x + k, y - k), (x, y), (x + k, y)), fill=255, width=w * S, joint='curve')          # Zzz
+for n, f in (('head', head), ('wall', wall), ('smoke', smoke), ('blind', blind), ('crush', crush), ('fall', fall), ('zwilling', zwilling)):
     if n == 'smoke': os.replace(os.path.join(OUT, 'kill/smoke.webp'), os.path.join(OUT, 'kill/smoke_granate.webp'))          # smoke.webp ist das Zeichen „durch Rauch“, die Granate heißt smoke_granate
     sym(n, f)
 print('Symbole zusammen', tot // 1024, 'KB')

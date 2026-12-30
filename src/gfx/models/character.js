@@ -9,7 +9,8 @@ import { loadGLB, asset, nodes } from './loader.js';
 import { getShared } from './material.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), QN = () => new THREE.Quaternion(), D = Math.PI / 180;
-const DIR = V(0.62, -0.785, 0).normalize(), UP = 0.275, FO = 0.245, THIGH = 0.4215, SHIN = 0.4215;
+export const UP = 0.275, FO = 0.245;                                          // Länge von Ober- und Unterarm
+const DIR = V(0.62, -0.785, 0).normalize(); export const THIGH = 0.4215, SHIN = 0.4215;
 const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
 // Haltung je Waffenklasse: Ort des Griffs (rechts, hoch, vorn), Drehung des Oberkörpers
 const HOLD = { rifle: [0.075, 1.305, 0.300, -24], sniper: [0.075, 1.310, 0.300, -26], shotgun: [0.075, 1.295, 0.300, -24], smg: [0.075, 1.300, 0.330, -18], pistol: [0.035, 1.385, 0.470, -8], knife: [0.200, 1.200, 0.330, 8], grenade: [0.200, 1.260, 0.280, 4], bomb: [0.0, 1.050, 0.330, 0] };
@@ -17,10 +18,12 @@ const DUR = { fire: 0.12, reload: 2.6, draw: 0.55, throw: 0.55, slash: 0.45, hit
 
 const tpl = {};
 export async function loadCharacters() {
-  await Promise.all(['a', 'd'].map(async (t) => {
-    const g = await loadGLB(asset(`models/characters/char_${t}.glb`)), n = nodes(g.scene), bones = n.koerper.skeleton.bones.map((b) => ({ name: b.name, p: b.position.clone() }));
-    tpl[t] = { body: n.koerper.geometry, pack: n.rucksack.geometry, bones, inv: n.koerper.skeleton.boneInverses };
-  }));
+  await Promise.all(['a', 'd'].map(async (t) => addFigure(t, nodes((await loadGLB(asset(`models/characters/char_${t}.glb`))).scene))));
+}
+// Geladene Teile unter einem Kürzel bereitlegen: Körper mit Skelett, bei den Teams dazu der Rucksack
+export function addFigure(key, n, body = n.koerper.geometry) {
+  const bones = n.koerper.skeleton.bones.map((b) => ({ name: b.name, p: b.position.clone() }));
+  tpl[key] = { body, pack: n.rucksack?.geometry, bones, inv: n.koerper.skeleton.boneInverses };
 }
 
 export class Character {
@@ -30,7 +33,7 @@ export class Character {
     if (T) {
       const bones = T.bones.map((b) => { const o = new THREE.Bone(); o.name = b.name; o.position.copy(b.p); this.rig.add(o); this.b[b.name] = o; o.userData.rest = b.p; return o; }), sk = new THREE.Skeleton(bones, T.inv), mat = getShared().world;
       const mk = (geo) => { const m = new THREE.SkinnedMesh(geo, mat); m.bind(sk, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(V(0, 0.9, 0), 2.1); this.rig.add(m); return m; };
-      this.mesh = mk(T.body); this.pack = mk(T.pack); this.pack.visible = false; this.skeleton = sk;
+      this.mesh = mk(T.body); if (T.pack) { this.pack = mk(T.pack); this.pack.visible = false; } this.skeleton = sk;
     }
     this.gun = new THREE.Group(); this.rig.add(this.gun); this.weapon = null; this.acts = {}; this.t = Math.random() * 9; this.phase = Math.random(); this.vel = V(); this.move = 0; this.kick = 0; this.kv = 0; this.jolt = 0; this.dead = null; this.c = 0; this.air = 0; this.hipYaw = 0; this.down = 0; this.pitch = 0;
     this.s = [...Array(14)].map(() => V()); this.q = [...Array(6)].map(QN); this.m4 = new THREE.Matrix4(); this.LH = V(); this.RH = V(); this.lastYaw = null; this.turn = 0;
@@ -58,7 +61,7 @@ export class Character {
     if (!this.mesh) return; dt = Math.min(dt, 0.1); this.t += dt; const S = this.s, Q = this.q, B = this.b, fl = s.flags | 0;
     this.root.position.set(s.x, s.y, s.z); this.root.rotation.set(0, s.yaw || 0, 0); if (s.weapon && s.weapon !== this.weapon && !this.dead) this.setWeapon(s.weapon);
     for (const k in this.acts) { const a = this.acts[k]; a.t += dt; if (a.t >= a.dur) delete this.acts[k]; }
-    this.pack.visible = !!(fl & FLAG.HAS_BOMB) && this.team === 'a'; if (this.dead) { this.fall(dt, s); return; }
+    if (this.pack) this.pack.visible = !!(fl & FLAG.HAS_BOMB) && this.team === 'a'; if (this.dead) { this.fall(dt, s); return; }
     // Geschwindigkeit in Blickrichtung zerlegen
     const sy = Math.sin(s.yaw), cy = Math.cos(s.yaw), vf = -(s.vx * sy + s.vz * cy) || 0, vr = s.vx * cy - s.vz * sy || 0; this.vel.x = damp(this.vel.x, vr, 14, dt); this.vel.z = damp(this.vel.z, -vf, 14, dt); const v = Math.hypot(this.vel.x, this.vel.z), ground = fl === 0 || !!(fl & FLAG.GROUND);
     const work = !!(fl & (FLAG.PLANTING | FLAG.DEFUSING)) || this.at('plant') >= 0 || this.at('defuse') >= 0; this.down = damp(this.down, work ? 1 : 0, 9, dt); this.c = damp(this.c, Math.max(s.crouch || 0, work ? 1 : 0), 20, dt); if (this.freeze) { this.c = s.crouch || (work ? 1 : 0); this.down = work ? 1 : 0; } const c = this.c, pitch = (this.pitch = this.freeze ? s.pitch : damp(this.pitch, s.pitch || 0, 25, dt));
@@ -123,6 +126,6 @@ export class Character {
 const E = new THREE.Euler();
 // Ruhelage der Arme: Richtung DIR (rechts) bzw. gespiegelt, vorn ist -z. Umkehrung davon wird an die Zielausrichtung gehängt.
 function bindInv(sx) { const d = V(DIR.x * sx, DIR.y, 0), z = d.clone().negate(), x = V().crossVectors(V(0, 0, -1), z).normalize(), y = V().crossVectors(z, x); return QN().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)).invert(); }
-const BR = bindInv(1), BL = bindInv(-1);
+export const BR = bindInv(1), BL = bindInv(-1);
 // Hände: in Ruhe zeigt der Daumen nach vorn (-z), am Griff soll er nach oben zeigen
 const HR = BR.clone(), HL = BL.clone();

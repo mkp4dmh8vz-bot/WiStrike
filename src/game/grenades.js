@@ -66,7 +66,7 @@ export class Grenades {
     }
     s.broadcast({ m: 'explode', gid: g.gid, w: g.type, p: packPos(at), radius: w.radius, duration: w.duration || 0, by: g.by });
     const area = { gid: g.gid, type: g.type, by: g.by, team: g.team, x: at.x, y: at.y, z: at.z, radius: w.radius, until: t + (w.duration || 0) };
-    if (g.type === 'he') s.combat.blast({ weapon: 'he', ...at, by });
+    if (g.type === 'he') { s.combat.blast({ weapon: 'he', ...at, by }); s.twins.blast(at, by, w.radius * 0.7); }
     else if (g.type === 'flash') this.flash(at, by, t);
     else if (g.type === 'smoke') this.smokes.push({ ...area, y: at.y + w.radius * 0.45 });
     else if (g.type === 'fire') this.fires.push({ ...area, tick: t + FIRE.tick });
@@ -85,6 +85,7 @@ export class Grenades {
   // Schaden für alle, die im Feuer stehen
   burn(f) {
     const s = this.s, by = s.byId.get(f.by) || null, dmg = WEAPONS.fire.dps * FIRE.tick;
+    s.twins.blast(f, by, f.radius);
     for (const q of [...s.players]) {
       if (!q.alive || q.y - f.y > FIRE.height || q.y - f.y < -0.8 || Math.hypot(q.x - f.x, q.z - f.z) > f.radius + 0.25) continue;
       if (by && !s.combat.mayHurt(by, q)) continue;
