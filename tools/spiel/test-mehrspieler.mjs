@@ -16,6 +16,7 @@ const B = await open('Gast', '#' + code); console.log('Code im Feld:', await B.i
 await A.waitForTimeout(6000); await B.evaluate(() => __ws.session.client.cmd.chat('Hallo Wirt', false)); await A.waitForTimeout(1500);
 console.log('Wirt', JSON.stringify(await st(A))); console.log('Gast', JSON.stringify(await st(B)));
 console.log('Weg:', await B.evaluate(() => __ws.session.transport.kind()), '| Pausenmenü beim Wirt:', await A.evaluate(() => __ws.session.net.paths().map((p) => p.name + ' ' + p.state).join(', '))); console.log('Chat beim Wirt:', await A.evaluate(() => document.querySelector('.chat').textContent));
+await B.evaluate(() => __ws.session.client.cmd.ping(0, 0)); await A.waitForTimeout(1200); const pings = (p) => p.evaluate(() => __ws.session.client.view.pings.length); console.log('Ping des Gasts: beim Gast', await pings(B), '(soll 1), beim Wirt auf der anderen Seite', await pings(A), '(soll 0)');
 await A.waitForTimeout(12000); console.log('Wirt', JSON.stringify(await st(A))); console.log('Gast', JSON.stringify(await st(B)));
 if (out) { await A.screenshot({ path: path.join(out, 'mp-wirt.png') }); await B.screenshot({ path: path.join(out, 'mp-gast.png') }); }
 await A.close(); await B.waitForTimeout(11000); console.log('Nach Abgang des Wirts, Gast sieht:', JSON.stringify(await st(B)), '|', await B.evaluate(() => document.querySelector('.msg').textContent));

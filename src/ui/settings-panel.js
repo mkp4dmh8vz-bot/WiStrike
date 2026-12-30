@@ -6,7 +6,7 @@ const ACTIONS = [
   ['forward', 'Vorwärts'], ['back', 'Rückwärts'], ['left', 'Links'], ['right', 'Rechts'], ['jump', 'Springen'], ['crouch', 'Ducken'], ['walk', 'Schleichen'],
   ['fire', 'Schießen'], ['altfire', 'Zielfernrohr, zweiter Angriff'], ['reload', 'Nachladen'], ['use', 'Benutzen, legen, entschärfen'], ['drop', 'Waffe ablegen'], ['inspect', 'Waffe betrachten'],
   ['slot1', 'Hauptwaffe'], ['slot2', 'Pistole'], ['slot3', 'Messer'], ['slot4', 'Granaten'], ['slot5', 'Sprengsatz'], ['lastweapon', 'Letzte Waffe'], ['nextweapon', 'Nächste Waffe'], ['prevweapon', 'Vorige Waffe'],
-  ['buy', 'Kaufmenü'], ['score', 'Punkteliste'], ['chat', 'Chat an alle'], ['teamchat', 'Chat ans Team'],
+  ['buy', 'Kaufmenü'], ['map', 'Karte und Pings'], ['score', 'Punkteliste'], ['chat', 'Chat an alle'], ['teamchat', 'Chat ans Team'],
 ];
 
 export function createSettingsPanel({ root, settings, onChange, bus }) {

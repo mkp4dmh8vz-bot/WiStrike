@@ -5,6 +5,7 @@ import { loadSurfaces, createUber, createFloorMaterial, setZones, shared } from 
 import { Shape, Chunks, M, mit } from './build/shape.js';
 import { BUILD, buildHall, fullPallet, trayConv } from './build/parts.js';
 import { paintAtlas } from './build/paint.js';
+import { treeLights } from './build/tree.js';
 import { STAGE } from './kit.js';
 
 // Lichtstimmung der Bereiche
@@ -63,15 +64,16 @@ export async function createMapVisual({ gfx, mapData, onProgress = () => {} }) {
   for (const m of mv) {
     const key = m.kind === 'pallet' ? 'pal|' + m.load : m.kind === 'layer' ? 'layer' : m.kind === 'crane' ? 'crane' + m.aisle : m.kind; if (m.kind === 'pallet') dyn.shape(key, (s) => fullPallet(s, m.load, atlas, true));
     const it = dyn.add(key), r = m.r ? 1 : 0; steps.push((t) => { m.pose(t, O); dyn.set(it, O.x, O.y, O.z, r, !O.hidden); });
+    if (m.load === 'baum') { const a = dyn.add('baumlicht0'), b = dyn.add('baumlicht1'); steps.push((t) => { const on = (t * 0.8) % 1 < 0.5; m.pose(t, O); dyn.set(a, O.x, O.y, O.z, 0, on); dyn.set(b, O.x, O.y, O.z, 0, !on); }); }   // Lichterkette blinkt im Wechsel
   }
   for (const k of mach.cranes) { // Teleskopgabel in drei Stufen und Warnleuchte
     const forks = [dyn.add('fork1'), dyn.add('fork2')], lamp = dyn.add('lamp');
     steps.push((t) => { mv[k.cart].pose(t, O); const f = k.fork(t); dyn.set(forks[0], O.x, O.y, O.z + f * 1.2, 0, true); dyn.set(forks[1], O.x, O.y, O.z + f * 2.4, 0, true); dyn.set(lamp, O.x + 1.97, 2.3, O.z, 0, (t * 1.6) % 1 < 0.5); });
   }
-  // Trays auf allen Tray-Bahnen und leere Trays auf dem Gurt
+  // Trays auf allen Tray-Bahnen, Pfeile auf den Gurten zum Mitfahren
   const lanes = mapData.parts.filter((p) => p.t === 'conv' && p.kind === 'tray').concat(high);
   lanes.forEach((l, n) => trayLane(dyn, steps, l, 1.35 + (n % 3) * 0.12, n, false));
-  trayLane(dyn, steps, { ...mapData.parts.find((p) => p.t === 'conv' && p.kind === 'belt') }, 4.6, 9, true);
+  for (const l of mapData.parts) if (l.t === 'conv' && l.kind === 'belt') arrowLane(dyn, steps, l, 3);
   // Schnelle Tray-RBG hinter dem Gitter: je Gasse zwei übereinander
   [[25.8, 0.1, 6.2, 1], [25.8, 6.9, 6.2, 2], [30.2, 0.1, 6.2, 3], [30.2, 6.9, 6.2, 4]].forEach(([z, y0, h, seed]) => {
     const mast = dyn.add('tmast'), cart = dyn.add('tcart'), rnd = (i) => { const v = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return v - Math.floor(v); }, D = 2.7;
@@ -115,6 +117,12 @@ function trayLane(dyn, steps, l, gap, seed, empty) {
   steps.push((t) => { for (let i = 0; i < n; i++) { let q = (i * gap + l.speed * t) % span; if (l.dir < 0) q = span - q; const w = l.from + q; dyn.set(items[i], l.axis === 'x' ? w : l.at, y, l.axis === 'x' ? l.at : w, r, w > l.from + 0.3 && w < l.to - 0.3); } });
 }
 
+// Aufgedruckte Pfeile laufen mit dem Gurt mit und zeigen, wohin er fährt
+function arrowLane(dyn, steps, l, gap) {
+  const n = Math.floor((l.to - l.from) / gap), span = l.to - l.from, items = Array.from({ length: n }, () => dyn.add('gurtpfeil')), r = (l.axis === 'x' ? 0 : 3) + (l.dir > 0 ? 0 : 2);
+  steps.push((t) => { for (let i = 0; i < n; i++) { let q = ((i * span) / n + l.speed * t) % span; if (l.dir < 0) q = span - q; const w = l.from + q; dyn.set(items[i], l.axis === 'x' ? w : l.at, l.y1, l.axis === 'x' ? l.at : w, r % 4, w > l.from + 0.7 && w < l.to - 0.7); } });
+}
+
 // Bewegliche Teile: ein BatchedMesh für alles
 class Dyn {
   constructor() { this.geo = new Map(); this.items = []; this.m = new THREE.Matrix4(); }
@@ -135,6 +143,8 @@ class Dyn {
 }
 
 function defineShapes(d, atlas) {
+  for (const g of [0, 1]) d.shape('baumlicht' + g, (s) => treeLights(s, g));
+  d.shape('gurtpfeil', (s) => { const st = mit(M.plane, { c: '#e6ad00', q: undefined, s: 1 }), y = 0.009; for (const x of [-0.4, 0.2]) for (const q of [-1, 1]) { const p = [[x + 0.3, y, 0], [x + 0.12, y, 0], [x - 0.18, y, q * 0.42], [x, y, q * 0.42]]; s.quad(q > 0 ? [p[1], p[2], p[3], p[0]] : [p[0], p[3], p[2], p[1]], [[0, 0], [0.2, 0], [0.2, 0.5], [0, 0.5]], st); } });
   d.shape('pal|leer', (s) => fullPallet(s, 'leer', atlas, true));
   d.shape('layer', (s) => { for (const [x, k] of [[-0.39, 0], [0, 3], [0.39, 5]]) for (const z of [-0.19, 0.19]) { const r = atlas.rect('k' + ((k + (z > 0 ? 1 : 0)) % 6)); s.box(x - 0.19, 0, z - 0.185, x + 0.19, 0.325, z + 0.185, M.karton, 0, 'bns'); s.sign(r, x, 0.1625, z + 0.186, 0.38, 0.325, 0); s.sign(r, x, 0.1625, z - 0.186, 0.38, 0.325, 2); } });
   for (const a of [1, 2, 3]) d.shape('crane' + a, (s) => { // Fahrwerk, zwei Masten, Kopfträger, Schaltkasten

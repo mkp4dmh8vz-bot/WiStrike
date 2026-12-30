@@ -1,7 +1,7 @@
 // Der Spielserver. Läuft im Browser des Hosts und in Node (Tests, Simulation).
 // Er allein entscheidet über Leben, Geld, Ausrüstung, Runden, Bombe, Granaten und Bots.
 // Ihre Bewegung rechnen die Mitspieler selbst und schicken dem Server ihre Lage.
-import { MOVE, NET, RULES, FLAG, PLAYER } from '../core/const.js';
+import { MOVE, NET, RULES, FLAG, PLAYER, PING } from '../core/const.js';
 import { WEAPONS } from '../core/weapons.js';
 
 import { encodeStates, decodeStates, isStates } from '../engine/net/codec.js';
@@ -15,7 +15,7 @@ import { Vision, updateSpotted } from './vision.js';
 import { BotManager } from './bots.js';
 import { startInventory, packInventory, makeGun, owns, removeGrenade } from './inventory.js';
 import { checkBuy, pickTeam, fallDamage, TEAM_SIZE } from './rules.js';
-import { PROTOCOL, cleanName, cleanChat, readFire, readThrow, num, isNum, packPos } from './protocol.js';
+import { PROTOCOL, cleanName, cleanChat, readFire, readThrow, num, isNum, vec, packPos } from './protocol.js';
 import { FLOW, HEAR } from './tuning.js';
 
 const TICK = MOVE.tick;
@@ -421,6 +421,14 @@ const HANDLERS = {
     p.chatAt = t;
     const out = { m: 'chat', id: p.id, name: p.name, team: p.team, text, teamOnly: !!m.team };
     if (m.team) { for (const q of s.players) if (q.human && q.team === p.team) s.send(q, out); } else s.broadcast(out);
+  },
+  // Ping auf der Karte: geht nur an das eigene Team
+  ping: (s, p, m) => {
+    const v = vec(m.p), t = s.time, { min, max } = s.map.bounds;
+    if (!v || !p.team || t - (p.pingAt ?? -9) < PING.gap * 0.7) return;
+    p.pingAt = t;
+    const out = { m: 'ping', id: p.id, p: packPos({ x: num(v.x, min[0], max[0]), y: num(v.y, min[1], max[1]), z: num(v.z, min[2], max[2]) }) };
+    for (const q of s.players) if (q.human && q.team === p.team) s.send(q, out);
   },
   admin: (s, p, m) => s.admin(p, m),
 };

@@ -16,7 +16,7 @@ export const THROW_SPEED = 17;   // Vorschlag für einen vollen Wurf in m/s
 
 // Anteil der Geschwindigkeit, der beim Abprallen senkrecht zur Fläche übrig bleibt
 const BOUNCE = { concrete: 0.46, metal: 0.5, sheet: 0.42, grating: 0.36, mesh: 0.12, roller: 0.36, rubber: 0.3,
-  cardboard: 0.2, wood: 0.36, plastic: 0.36, glass: 0.42, flesh: 0.1 };
+  cardboard: 0.2, wood: 0.36, plastic: 0.36, glass: 0.42, flesh: 0.1, fir: 0.12 };
 const GRIP = 0.8;                // Anteil, der entlang der Fläche übrig bleibt
 
 const L = new Near(256);

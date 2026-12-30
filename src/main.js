@@ -7,6 +7,8 @@ import { createMenu } from './ui/menu.js';
 import { createHud } from './ui/hud.js';
 import { createBuyMenu } from './ui/buymenu.js';
 import { createScoreboard } from './ui/score.js';
+import { createBigMap } from './ui/bigmap.js';
+import { VERSION } from './core/const.js';
 
 const params = new URLSearchParams(location.search);
 const bus = createBus();
@@ -24,6 +26,7 @@ const menu = createMenu({
 const hud = createHud({ root: ui, bus, settings, mapData });
 const buy = createBuyMenu({ root: ui, bus, settings });
 const score = createScoreboard({ root: ui });
+const bigMap = createBigMap({ root: ui, bus, settings, mapData, onPing: (x, z) => !!session?.client.cmd.ping(x, z) });
 
 // ------------------------------------------------------------------ Laden
 const parts = { halle: 0, modelle: 0, klang: 0 }, weight = { halle: 0.5, modelle: 0.35, klang: 0.15 };
@@ -146,7 +149,7 @@ const until = (f, ms) => new Promise((ok, no) => { const t0 = performance.now();
 let navCache = null;
 async function loadNav(world) {
   if (navCache) return navCache;
-  try { const r = await fetch(new URL('../assets/nav.json', import.meta.url)); if (r.ok) navCache = E.navFromJSON(await r.json()); } catch (e) { console.warn('[wegnetz]', e); }
+  try { const r = await fetch(new URL('../assets/nav.json?v=' + VERSION, import.meta.url)); if (r.ok) navCache = E.navFromJSON(await r.json()); } catch (e) { console.warn('[wegnetz]', e); }
   return (navCache ??= E.buildNav?.(world) ?? null);
 }
 
@@ -157,7 +160,7 @@ function cleanup(s) {
 }
 function end(text = 'Spiel verlassen', art = 'info') {
   const s = session; if (!s) return;
-  cleanup(s); buy.hide(); score.hide(); hud.hide(); menu.hidePause(); menu.hideTeams();
+  closeMap(false); cleanup(s); buy.hide(); score.hide(); hud.hide(); menu.hidePause(); menu.hideTeams();
   input?.unlock(); input?.guard?.(false); audio?.stopAll?.();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   canvas.hidden = true; history.replaceState(null, '', location.pathname + location.search);
@@ -179,14 +182,14 @@ function showReach() {
   menu.setReach(r);
 }
 function chooseTeam() {
-  release();
+  closeMap(false); release();
   menu.hidePause();
   showReach();
   menu.showTeams(session.client, (team) => { session.client.cmd.join(team); session.joined = true; grab(); }, room());
 }
 function openPause() {
   if (!session || menu.pauseOpen || menu.teamsOpen) return;
-  buy.hide(); release(); showReach();
+  closeMap(false); buy.hide(); release(); showReach();
   menu.showPause({ resume: closePause, team: () => { menu.hidePause(); chooseTeam(); }, leave: () => end(), room: room(), admin: session.server ? (o) => session.client.cmd.admin(o) : null });
 }
 function closePause() { menu.hidePause(); menu.panel.hide(); grab(); }
@@ -203,19 +206,33 @@ async function grab() {
 }
 function release() { wanted = false; input?.unlock(); }
 
+// Große Karte: Die Maus bleibt gefangen und führt den Zeiger auf der Karte, laufen geht weiter
+function openMap() {
+  if (buy.open) buy.hide();
+  bigMap.show(session.client); input.divert(bigMap.pointer);
+  if (!input.locked) grab();
+}
+function closeMap(back = true) {
+  if (!bigMap.open) return;
+  bigMap.hide(); input?.divert(null);
+  if (back && !input.locked) grab();
+}
+
 const isKey = (a, e) => settings.binds[a]?.includes(e.code);
 addEventListener('keydown', (e) => {
   if (!session || session.busy || !session.client || !session.joined) return;
   if (hud.chatOpen || menu.panel.capturing) return;
   if (menu.panel.open) { if (e.code === 'Escape') { e.preventDefault(); menu.panel.hide(); } return; }
+  if (e.code === 'Escape' && bigMap.open) { e.preventDefault(); e.stopImmediatePropagation(); closeMap(); return; }
   if (e.code === 'Escape') { e.preventDefault(); if (buy.open) { buy.hide(); grab(); } else if (menu.pauseOpen) closePause(); else if (!menu.teamsOpen) openPause(); return; }
   if (menu.pauseOpen || menu.teamsOpen) return;
   if (buy.open && /^(Digit|Numpad)\d$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) buy.digit(+e.code.slice(-1)); return; }
   if (e.repeat) return;
-  if (isKey('buy', e)) { e.preventDefault(); if (buy.open) { buy.hide(); grab(); } else if (buy.show(session.client)) release(); }
+  if (isKey('map', e)) { e.preventDefault(); if (bigMap.open) closeMap(); else openMap(); }
+  else if (isKey('buy', e)) { e.preventDefault(); closeMap(false); if (buy.open) { buy.hide(); grab(); } else if (buy.show(session.client)) release(); }
   else if (isKey('score', e)) { e.preventDefault(); score.show(session.client.view, room() ? `Raum ${room().code}` : 'Allein gegen Bots'); }
   else if (isKey('chat', e) || isKey('teamchat', e)) {
-    e.preventDefault(); if (buy.open) return;
+    e.preventDefault(); if (buy.open) return; closeMap(false);
     const team = isKey('teamchat', e); input.enabled = false; release();
     hud.openChat(team, (txt) => { if (txt) session?.client.cmd.chat(txt, team); grab(); });
   }
@@ -253,7 +270,7 @@ function frame(now) {
     part('halle', () => visual.update(t, dt, cam));
     part('ton', () => { audio.world?.setTime(t);
     audio.update({ t, dt, x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch, alive: v.me.alive, flash: v.me.flash }); });
-    part('hud', () => { hud.update(c, t, dt); buy.update(); score.update(v, room() ? `Raum ${room().code}` : 'Allein gegen Bots'); });
+    part('hud', () => { hud.update(c, t, dt); bigMap.update(c, t); buy.update(); score.update(v, room() ? `Raum ${room().code}` : 'Allein gegen Bots'); });
     if (v.phase === 'matchend' && score.el.hidden) score.show(v, 'Die nächste Partie startet gleich.');
     else if (v.phase !== 'matchend' && s.endBoard) score.hide();
     s.endBoard = v.phase === 'matchend';

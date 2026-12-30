@@ -125,7 +125,8 @@ export function createKit() {
   function palletBoxes(load, r = 0) {
     const L = LOADS[load], a = r % 2 ? 0.4 : 0.6, b = r % 2 ? 0.6 : 0.4;
     const out = [{ min: [-a, 0, -b], max: [a, L.kind === 'stapel' ? L.h : PALLET_H, b], mat: 'wood' }];
-    if (L.kind !== 'stapel' && L.kind !== 'leer') out.push({ min: [-a + 0.01, PALLET_H, -b + 0.01], max: [a - 0.01, L.h, b - 0.01], mat: L.mat });
+    if (L.kind === 'baum') for (const [w, y0, y1] of L.tiers) out.push({ min: [-w, y0, -w], max: [w, y1, w], mat: L.mat });
+    else if (L.kind !== 'stapel' && L.kind !== 'leer') out.push({ min: [-a + 0.01, PALLET_H, -b + 0.01], max: [a - 0.01, L.h, b - 0.01], mat: L.mat });
     return out;
   }
   function pallet(x, z, load, r = 0, y = 0) {

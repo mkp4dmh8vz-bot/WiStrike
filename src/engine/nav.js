@@ -12,6 +12,10 @@ const DX = [1, 1, 0, -1, -1, -1, 0, 1], DZ = [0, 1, 1, 1, 0, -1, -1, -1];
 // Kostenfaktor je Art der Zelle: frei, Förderer, Palettenbahn, Heber, tödlicher Fahrweg
 const FACTOR = [1, 1.3, 2.5, 5, 14];
 const JUMP = 1, DROP = 2;
+// Schnelle Gurte (ab 3 m/s): mit der Fahrtrichtung geht es schneller, dagegen kaum voran.
+// RIDE = Kostenfaktor nach Winkel zur Fahrtrichtung in 45-Grad-Schritten, RIDE_SIDE gilt am Rand und beim Abkürzen quer darüber
+const RIDE_FROM = 3, RIDE = [0.75, 1, 1.5, 4, 4, 4, 1.5, 1], RIDE_SIDE = 2.2, EDGE = 8;
+const rideDir = (v) => (!v || Math.hypot(v[0], v[2]) < RIDE_FROM ? -1 : Math.abs(v[0]) > Math.abs(v[2]) ? (v[0] > 0 ? 0 : 4) : v[2] > 0 ? 2 : 6);
 
 // ---------------------------------------------------------------------- Netz bauen
 
@@ -26,7 +30,7 @@ export function buildNav(world, opts = {}) {
   const free = (x, y, z, h) => { world.gather(M, x - HW, y, z - HW, x + HW, y + h, z + HW, SOLID, false); return world.firstOverlap(M, x, y, z, HW, h) < 0; };
 
   // 1. Standhöhen je Rasterfeld
-  const start = new Int32Array(nx * nz + 1), Y = [], K = [], C = [];
+  const start = new Int32Array(nx * nz + 1), Y = [], K = [], C = [], R = [];   // R = Fahrtrichtung eines schnellen Gurts, EDGE = am Rand, -1 = kein Gurt
   for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
     const x = cx(ix), z = cz(iz), col = iz * nx + ix, first = Y.length;
     world.gather(L, x - HW, g.y - 1, z - HW, x + HW, g.hy + 1, z + HW, SOLID, false);
@@ -43,7 +47,7 @@ export function buildNav(world, opts = {}) {
     for (const y of tops) {
       if (world.firstOverlap(L, x, y, z, HW, TALL) >= 0) continue;
       // Unter der Körpermitte (und 6 cm darum herum) muss auch etwas sein, sonst hängt die Figur nur an einer Kante
-      let belt = false, firm = true;
+      let belt = -1, firm = true;
       for (let q = 0; q < 5 && firm; q++) {
         const px = x + (q === 1 ? 0.06 : q === 2 ? -0.06 : 0), pz = z + (q === 3 ? 0.06 : q === 4 ? -0.06 : 0);
         let base = -Infinity;
@@ -51,13 +55,13 @@ export function buildNav(world, opts = {}) {
           const i = L.idx[k], j = i * 6, B = world.box;
           if (B[j] > px || B[j + 3] < px || B[j + 2] > pz || B[j + 5] < pz) continue;
           const h = world.topAt(i, px, pz, 0);
-          if (h <= y + 0.01 && h > base) { base = h; if (q === 0) belt = !!(world.trait[i] & CONVEYOR); }
+          if (h <= y + 0.01 && h > base) { base = h; if (q === 0) belt = world.trait[i] & CONVEYOR ? i : -1; }
         }
         firm = y - base <= STEP;
       }
       if (!firm) continue;
-      if (Y.length > first && y - Y[Y.length - 1] < 0.3) { Y[Y.length - 1] = y; K[K.length - 1] = belt ? 1 : 0; continue; }
-      Y.push(y); K.push(belt ? 1 : 0); C.push(col);
+      if (Y.length > first && y - Y[Y.length - 1] < 0.3) { Y[Y.length - 1] = y; K[K.length - 1] = belt < 0 ? 0 : 1; R[R.length - 1] = lane(world, belt, x, z); continue; }
+      Y.push(y); K.push(belt < 0 ? 0 : 1); C.push(col); R.push(lane(world, belt, x, z));
     }
     start[col + 1] = Y.length;
   }
@@ -145,9 +149,17 @@ export function buildNav(world, opts = {}) {
     counts[C[n]]++; y[id[n]] = Math.round(Y[n] * 100); kind[id[n]] = K[n];
     for (let d = 0; d < 8; d++) if (nb[n * 8 + d] >= 0 && keep[nb[n * 8 + d]]) walk[id[n]] |= 1 << d;
   }
-  const lk = [];
+  const lk = [], ride = [];
+  for (let n = 0; n < N; n++) if (keep[n] && R[n] >= 0) ride.push(id[n], R[n]);
   for (let i = 0; i < links.length; i += 3) if (keep[links[i]] && keep[links[i + 1]]) lk.push(id[links[i]], id[links[i + 1]], links[i + 2]);
-  return new Nav({ cell, x0, z0, nx, nz, counts, y, kind, walk, links: Int32Array.from(lk) });
+  return new Nav({ cell, x0, z0, nx, nz, counts, y, kind, walk, links: Int32Array.from(lk), rides: Int32Array.from(ride) });
+}
+
+// Fahrtrichtung des schnellen Gurts i an dieser Stelle. Nah am Rand (20 cm) zählt er nicht als Fahrspur.
+function lane(world, i, x, z) {
+  const d = i < 0 ? -1 : rideDir(world.cols[i].conveyor); if (d < 0) return -1;
+  const j = i * 6, B = world.box, p = d % 4 ? x : z, lo = d % 4 ? B[j] : B[j + 2], hi = d % 4 ? B[j + 3] : B[j + 5];
+  return p < lo + 0.2 || p > hi - 0.2 ? EDGE : d;
 }
 
 function sampleMovers(world, opts, mark) {
@@ -193,6 +205,9 @@ export class Nav {
       if (!edge) for (let q = 0; q < 8; q++) if (d.walk[this.nb[i * 8 + q]] !== 255) { edge = 0.3; break; }
       this.factor[i] = FACTOR[d.kind[i]] + edge;
     }
+    // Schnelle Gurte: Fahrtrichtung je Knoten
+    this.rides = d.rides || new Int32Array(0); this.ride = new Int8Array(n).fill(-1);
+    for (let i = 0; i < this.rides.length; i += 2) { const k = this.rides[i]; this.ride[k] = this.rides[i + 1]; this.factor[k] += (this.ride[k] === EDGE ? RIDE_SIDE + 0.8 : RIDE_SIDE) - FACTOR[d.kind[k]]; }
     // Sprungverbindungen je Startknoten hintereinander
     const m = d.links.length / 3;
     this.linkStart = new Int32Array(n + 1); this.linkTo = new Int32Array(m); this.linkType = new Uint8Array(m);
@@ -208,7 +223,7 @@ export class Nav {
 
   toJSON() {
     const { cell, x0, z0, nx, nz } = this;
-    return { v: 1, cell, x0, z0, nx, nz, counts: pack(this.counts), y: pack(this.y), kind: pack(this.kind), walk: pack(this.walk), links: pack(this.links) };
+    return { v: 1, cell, x0, z0, nx, nz, counts: pack(this.counts), y: pack(this.y), kind: pack(this.kind), walk: pack(this.walk), links: pack(this.links), rides: pack(this.rides) };
   }
 
   _at(ix, iz, y, tol) {
@@ -276,9 +291,9 @@ export class Nav {
   }
 
   _search(s, e) {
-    const run = ++this._run, { nb, col, y, nx, cell, factor, _extra: X, _g: G, _from: F, _via: V, _seen: S, _done: D } = this;
+    const run = ++this._run, { nb, col, y, nx, cell, factor, ride, _extra: X, _g: G, _from: F, _via: V, _seen: S, _done: D } = this;
     const ex = col[e] % nx, ez = (col[e] / nx) | 0, ey = y[e];
-    const guess = (n) => { const a = col[n] % nx - ex, b = ((col[n] / nx) | 0) - ez, h = (y[n] - ey) / 100; return Math.sqrt((a * a + b * b) * cell * cell + h * h) * 1.15; };
+    const guess = (n) => { const a = col[n] % nx - ex, b = ((col[n] / nx) | 0) - ez, h = (y[n] - ey) / 100; return Math.sqrt((a * a + b * b) * cell * cell + h * h); };
     this._size = 0; G[s] = 0; F[s] = -1; S[s] = run; this._push(s, guess(s));
     const relax = (n, m, cost, via) => {
       if (D[m] === run) return;                                               // schon fertig
@@ -293,7 +308,11 @@ export class Nav {
       if (D[n] === run) continue;
       D[n] = run;
       if (n === e) { found = true; break; }
-      for (let d = 0; d < 8; d++) { const m = nb[n * 8 + d]; if (m >= 0) relax(n, m, cell * (d & 1 ? 1.4142 : 1) * ((factor[n] + factor[m]) * 0.5 + X[m]), 0); }
+      for (let d = 0; d < 8; d++) {
+        const m = nb[n * 8 + d]; if (m < 0) continue;
+        const f = ride[n] >= 0 && ride[n] < EDGE && ride[n] === ride[m] ? RIDE[(d - ride[n]) & 7] : (factor[n] + factor[m]) * 0.5;
+        relax(n, m, cell * (d & 1 ? 1.4142 : 1) * (f + X[m]), 0);
+      }
       for (let k = this.linkStart[n]; k < this.linkStart[n + 1]; k++) {
         const m = this.linkTo[k], h = Math.abs(y[m] - y[n]) / 100;
         relax(n, m, (this.linkType[k] === JUMP ? 3.5 + h * 2 : 1.2 + h * 0.6) + factor[m] - 1 + X[m], this.linkType[k]);
@@ -319,7 +338,7 @@ export class Nav {
 
   // Ist der gerade Weg zwischen zwei Knoten frei? Geprüft werden alle Felder, die der Körper unterwegs berührt.
   _line(a, b, worst) {
-    const { nx, col, nb, factor, _extra: X } = this;
+    const { nx, col, nb, factor, ride, _extra: X } = this;
     const ax = col[a] % nx, az = (col[a] / nx) | 0, bx = col[b] % nx, bz = (col[b] / nx) | 0;
     const flat = Math.abs(bx - ax) >= Math.abs(bz - az), len = flat ? Math.abs(bx - ax) : Math.abs(bz - az);
     if (!len) return false;
@@ -335,6 +354,7 @@ export class Nav {
       let prev = -1, next = -1; const goal = Math.round(q);
       for (let v = lo; v <= hi; v++) {
         const m = nb[n * 8 + main];
+        if (ride[n] >= 0 && ride[n] < EDGE && ((main - ride[n]) & 7) === 4) return false;           // nie gegen einen schnellen Gurt abkürzen
         if (m < 0 || (k > 1 && k < len - 2 && (factor[n] + X[n] > worst || factor[m] + X[m] > worst)) || (prev >= 0 && nb[prev * 8 + side] !== m)) return false;
         if (v === goal) next = m;
         prev = m;
@@ -388,5 +408,5 @@ function unpack(s, Type) {
 export function navFromJSON(json) {
   const j = typeof json === 'string' ? JSON.parse(json) : json;
   return new Nav({ cell: j.cell, x0: j.x0, z0: j.z0, nx: j.nx, nz: j.nz, counts: unpack(j.counts, Uint8Array), y: unpack(j.y, Int16Array),
-    kind: unpack(j.kind, Uint8Array), walk: unpack(j.walk, Uint8Array), links: unpack(j.links, Int32Array) });
+    kind: unpack(j.kind, Uint8Array), walk: unpack(j.walk, Uint8Array), links: unpack(j.links, Int32Array), rides: j.rides ? unpack(j.rides, Int32Array) : null });
 }

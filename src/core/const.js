@@ -3,7 +3,7 @@
 // Achsen: +X = Osten, +Y = oben, +Z = Süden.
 // yaw 0 schaut nach -Z (Norden), positives yaw dreht nach links. pitch > 0 schaut nach oben.
 
-export const VERSION = '0.2.2';
+export const VERSION = '0.3.0';
 
 export const TEAM = {
   a: { id: 'a', name: 'Saboteure', short: 'SAB', color: '#e8a33d', role: 'Angreifer' },
@@ -51,6 +51,7 @@ export const SURFACE = {
   cardboard: { bullet: 0.7 },   // Kartonware
   wood:      { bullet: 0.6 },   // Paletten
   plastic:   { bullet: 0.7 },   // Trays, Behälter
+  fir:       { bullet: 0.85 },  // Tannenzweige
   glass:     { bullet: 0.9 },
   flesh:     { bullet: 0.4 },
 };
@@ -97,6 +98,13 @@ export const RULES = {
   roundsToWin: 7,        // Standard, in der Lobby einstellbar
   dmRespawn: 2.5,
   dmTime: 600,
+};
+
+// Pings auf der Karte: nur zur kurzen Verständigung im Team
+export const PING = {
+  time: 8,               // so lange (s) ist ein Ping zu sehen
+  max: 3,                // so viele kann ein Spieler gleichzeitig setzen, der älteste verschwindet
+  gap: 0.3,              // Mindestabstand zwischen zwei Pings eines Spielers (s)
 };
 
 export const NET = {

@@ -53,7 +53,7 @@ Halle 120 x 80 m: x von −60 (West) bis +60 (Ost), z von −40 (Nord) bis +40 (
 | Platz A „Vorzone Hochregal“ | 6..30, −40..−16 | Übergabeplätze an den Gassen, Verschiebewagen in Nord-Süd-Richtung, Konturenkontrolle, Palettenheber, Schaltschränke. Bombenfläche etwa 12 x 14 m |
 | Mitte | −42..30, −20..4 | Palettenkreisel etwa x −30..8, z −14..−2, Überstieg (Treppe und Steg über die Bahn), Säulen, Maschineninsel. Der umkämpfte Kern |
 | Leitstand | 12..26, −8..4 | Oben Kontrollraum mit Fenstern zur Mitte, Pulte mit Bildschirmen. Unten Durchgang. Steg zu Platz A, Treppe zur Bühne |
-| Bühne | −44..14, 4..14, y 4,2 | Gitterrost, gelbe Geländer, Tray-Bänder als Schnellstrecke. Treppe im Westen, Palettenheber bei x ≈ −34, im Osten Treppe und Sprung hinunter auf Platz B |
+| Bühne | −44..14, 4..14, y 4,2 | Gitterrost, gelbe Geländer, zwei Gurte als Schnellstrecke, einer nach Osten, einer nach Westen. Treppe im Westen, Palettenheber bei x ≈ −34, im Osten Treppe und Sprung hinunter auf Platz B |
 | Depalletierung | −42..−16, 14..40 | 3 Portale mit Greifer, Schutzzäune mit Durchgängen, Weg nach Osten |
 | Tray-Lager | −14..14, 16..40 | Begehbare Gasse 5 in West-Ost-Richtung, links und rechts hinter Gitter schnelle RBG, zwei übereinander |
 | Platz B „COM-Halle“ | 14..40, 8..40 | 4 COM in Reihe an der Südseite, Folienwickler, Abtransport nach Osten. Bombenfläche etwa 14 x 12 m |
@@ -69,7 +69,7 @@ Halle 120 x 80 m: x von −60 (West) bis +60 (Ost), z von −40 (Nord) bis +40 (
 | RBG Gasse 1 und 2 | Fahrt bis 4 m/s mit weichem Anfahren, Hubwagen bis 18 m, Haltezeiten zum Ein- und Auslagern | Tödlich beim Anfahren, Fahrwerk höchstens 1,2 m breit, sodass beidseitig 1 m Platz bleibt. Warnleuchte. Hubwagen kann man als Aufzug nutzen, Regalfächer oberhalb 4,5 m mit `clip` sperren |
 | Verschiebewagen | quer vor den Gassen, 2,5 m/s, Haltezeiten | Schiebt, trägt, verdeckt Sicht |
 | Palettenheber, 2 Stück | y 0 bis 4,2, Haltezeiten je 3 s | Schneller Weg auf die Bühne |
-| Rollenbahnen und Gurte | `conveyor` auf den Flächen, Bühne 2,2 m/s nach Osten, sonst 0,8 bis 1,4 m/s | Schneller oder langsamer laufen, stehend mitfahren |
+| Rollenbahnen und Gurte | `conveyor` auf den Flächen, Bühne 4 m/s in beide Richtungen (`RIDE` in `data.js`), sonst 0,8 bis 1,4 m/s | Schneller oder langsamer laufen, stehend mitfahren |
 | Nur Optik | Tray-RBG, Trays auf den Bändern, Depalletier-Greifer, COM-Schieber, Wickelring, Signalsäulen, Bildschirme | Leben in der Anlage |
 
 Wo Paletten durch Wandöffnungen verschwinden, stoppt eine `clip`-Fläche den Spieler. Schöner sind geschlossene Kreisläufe.

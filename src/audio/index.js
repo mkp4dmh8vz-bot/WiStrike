@@ -231,6 +231,7 @@ export function createAudio({ bus, mapData = {}, world = null, settings = {}, on
     buy(e) { ui(e.ok ? 'ui_buy' : 'ui_deny'); },
     ui(e) { ui(`ui_${e.kind}`, { rate: e.kind === 'hover' ? vary(0.02) : 1 }); },
     chat() { ui('ui_chat'); },
+    ping(e) { ui('ui_ping', { gain: e.local ? 0.55 : 1, rate: vary(0.01) }); },
     notice(e) { if (e.kind === 'info') ui('ui_chat', { gain: 0.6, rate: 0.9 }); },
     join() { ui('ui_chat', { gain: 0.6, rate: 1.2 }); },
     leave() { ui('ui_chat', { gain: 0.6, rate: 0.75 }); },

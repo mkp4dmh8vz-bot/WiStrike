@@ -5,11 +5,12 @@ import { existsSync } from 'node:fs';
 import { rng } from '../../src/core/mathx.js';
 import { World } from '../../src/engine/world.js';
 import { buildNav } from '../../src/engine/nav.js';
+import { createMotor, stepMotor } from '../../src/engine/motor.js';
 import { follow } from './follow.mjs';
 
 const file = new URL('../../src/map/data.js', import.meta.url);
 test('Echte Map', { skip: !existsSync(file) }, async (t) => {
-  const { createMap } = await import(file.href);
+  const { createMap, RIDE } = await import(file.href);
   const map = createMap(), w = new World(map), nav = buildNav(w);
   await t.test('Startpunkte frei, beide Plätze von überall erreichbar', () => {
     for (const [team, list] of Object.entries(map.spawns)) list.forEach((s, i) => {
@@ -23,6 +24,16 @@ test('Echte Map', { skip: !existsSync(file) }, async (t) => {
     for (const team of ['a', 'd']) for (const q of map.sites) { const s = follow(empty, nav, map.spawns[team][0], { x: q.center[0], y: q.center[1], z: q.center[2] }); console.log(`# ${team} nach ${q.id}: ${s.toFixed(1)} s`); if (s < 0) bad.push([team, q.id]); }
     for (let i = 0; i < 60; i++) { const a = nav.randomPoint(r), b = nav.randomPoint(r); if (follow(empty, nav, a, b, 60) < 0) bad.push([a, b]); }
     if (bad.length) console.log('# hängt:', JSON.stringify(bad)); assert.ok(bad.length <= 3, `${bad.length} von 64 Wegen`);
+  });
+  await t.test('Gurte auf der Bühne: einer nach Osten, einer nach Westen, Bots nehmen den richtigen', () => {
+    const stage = 4.2;
+    for (const l of RIDE.lanes) {
+      const x0 = l.dir > 0 ? l.from + 2 : l.to - 2, m = createMotor({ x: x0, y: stage + 0.31, z: l.z }, 0); let now = 30;
+      for (let i = 0; i < 64 * 5; i++) { now += 1 / 64; w.setTime(now); stepMotor(w, m, { forward: 0, right: 0, yaw: 0, pitch: 0, maxSpeed: 6 }, 1 / 64, []); }
+      assert.ok(Math.abs(m.x - x0 - l.dir * RIDE.speed * 5) < 1.5, `Fahrt ${(m.x - x0).toFixed(1)} m in 5 s`); assert.ok(Math.abs(m.z - l.z) < 0.01 && m.onGround);
+      const from = { x: l.dir > 0 ? -43 : 13, y: stage, z: 9 }, to = { x: l.dir > 0 ? 13 : -43, y: stage, z: 9 }, way = nav.path(from, to);
+      assert.ok(way.some((q, i) => i && Math.abs(q.z - l.z) < 0.6 && Math.abs(q.x - way[i - 1].x) > 30), 'der Weg führt über den Gurt in Fahrtrichtung');
+    }
   });
   await t.test('Wegsuche schnell genug für 10 Bots', () => {
     const r = rng(3), n = 300; for (let i = 0; i < 100; i++) nav.path(nav.randomPoint(r), nav.randomPoint(r));

@@ -1,6 +1,6 @@
 // Der Spielclient: eigene Bewegung und Waffe, Anzeige der anderen, Kamera, Daten für HUD, Sound und Effekte.
 // Läuft im Browser jedes Mitspielers, auch beim Host. Schnittstelle: docs/ARCHITEKTUR.md, Abschnitt 8 und 9.
-import { MOVE, NET, RULES, FLAG, PLAYER } from '../core/const.js';
+import { MOVE, NET, RULES, FLAG, PLAYER, PING } from '../core/const.js';
 import { WEAPONS, weaponIndex } from '../core/weapons.js';
 import { clamp, lerp, lerpAngle, wrapAngle, damp, dirFrom, yawTo, fovV } from '../core/mathx.js';
 import { rayPlayer } from '../core/hitbox.js';
@@ -30,6 +30,9 @@ export class GameClient {
     this.t = transport.now(); this.lastInput = null; this.pressed = new Set();
     this.remotes = new Remotes({ world, emit: (n, d) => bus.emit(n, d), isLocal: (id) => this.isLocal(id) });
     this.drops = new Map(); this.flights = new Map(); this.effects = new Map();
+    this.pings = []; this.pingKey = 0; this.pingAt = -9; this.pingTeam = null;
+    // Bühnen, Stege und Leitstand: Ein Ping dort liegt oben, sonst auf dem Hallenboden
+    this.decks = mapData.colliders.filter((c) => !c.clip && !c.ramp && c.max[1] > 2.5 && c.max[1] < 4.6 && c.max[1] - c.min[1] < 0.6 && c.max[0] - c.min[0] > 1 && c.max[2] - c.min[2] > 1);
     this.bomb = { state: 'none', id: null, site: null, x: 0, y: 0, z: 0, mover: -1, rx: 0, ry: 0, rz: 0, until: 0, nextBeep: 0, beepAt: -9 };
     // Eigene Figur
     this.me = { team: null, alive: false, life: 0, hp: 0, money: 0, inv: startInventory('a'), motor: createMotor({ x: 0, y: 0, z: 0 }, 0),
@@ -53,7 +56,7 @@ export class GameClient {
     return { connected: false, refused: null, mode: 'bomb', phase: 'lobby', timeLeft: 0, round: 0, roundsToWin: RULES.roundsToWin, score: { a: 0, d: 0 }, winner: null, reason: null, mvp: null,
       me: { id: null, name: '', team: null, alive: false, hp: 0, armor: 0, helmet: false, kit: false, money: 0, weapon: 'cutter', mag: 0, reserve: 0,
         slots: { 1: null, 2: null, 3: 'cutter', 4: [], 5: false }, reload: null, spread: 0, zoom: 0, flash: 0, place: '', canBuy: false, buyLeft: 0, site: null, hasBomb: false, hint: null, progress: null },
-      spectate: null, players: [], bomb: { state: 'none', x: 0, y: 0, z: 0, site: null, left: 0 }, options: {} };
+      spectate: null, players: [], pings: [], bomb: { state: 'none', x: 0, y: 0, z: 0, site: null, left: 0 }, options: {} };
   }
   makeCommands() {
     return {
@@ -61,11 +64,22 @@ export class GameClient {
       buy: (item) => this.send({ m: 'buy', item }),
       drop: () => this.dropHeld(),
       chat: (text, teamOnly = false) => this.send({ m: 'chat', text: String(text), team: !!teamOnly }),
+      ping: (x, z) => this.ping(x, z),
       spectateNext: () => this.nextWatch(),
       admin: (a) => this.send({ m: 'admin', ...a }),
     };
   }
   send(msg) { if (!this.closed) this.net.send('host', msg, true); }
+
+  // Stelle auf der Karte fürs eigene Team markieren. Rückgabe: false, wenn es gerade nicht geht (zu schnell, noch kein Team)
+  ping(x, z) {
+    const t = this.net.now();
+    if (!this.connected || !this.me.team || t - this.pingAt < PING.gap) return false;
+    this.pingAt = t;
+    const d = this.decks.find((c) => x >= c.min[0] && x <= c.max[0] && z >= c.min[2] && z <= c.max[2]);
+    this.send({ m: 'ping', p: packPos({ x, y: d ? d.max[1] : 0, z }) });
+    return true;
+  }
 
   // Zählt diese Figur gerade als die eigene? (selbst am Leben oder in Ich-Sicht beobachtet)
   isLocal(id) { return id != null && this.camera.firstPerson && this.camera.bodyId === id; }
@@ -412,6 +426,10 @@ export class GameClient {
       if (q) { p.x = q.x; p.z = q.z; p.yaw = p.id === this.id ? me.yaw : q.yaw; }
       p.spotted = this.spotted.has(p.id);
     }
+    if (this.pingTeam !== me.team) { this.pingTeam = me.team; this.pings.length = 0; }        // Seite gewechselt
+    for (const p of this.pings) p.age = t - p.at;
+    while (this.pings.length && this.pings[0].age > PING.time) this.pings.shift();
+    v.pings = this.pings;
     const b = this.bomb;
     v.bomb.state = b.state; v.bomb.x = b.x; v.bomb.y = b.y; v.bomb.z = b.z; v.bomb.site = b.site; v.bomb.left = b.state === 'planted' ? Math.max(0, b.until - t) : 0;
   }
@@ -501,6 +519,7 @@ const MESSAGES = {
   phase(c, m) {
     const changed = m.phase !== c.info.phase || m.round !== c.info.round || m.start !== c.info.start;
     c.info = m;
+    if (changed && m.phase === 'freeze') c.pings.length = 0;
     if (changed) c.bus.emit('round', { phase: m.phase, round: m.round, winner: m.winner, reason: m.reason, score: m.score, mvp: m.mvp });
   },
   spawn(c, m) {
@@ -596,6 +615,12 @@ const MESSAGES = {
   pickup: (c, m) => c.bus.emit('pickup', { id: m.id, local: c.isLocal(m.id), weapon: m.w, ...vec(m.p) }),
   buy: (c, m) => c.bus.emit('buy', { ok: m.ok, item: m.item, reason: m.reason || null }),
   chat: (c, m) => c.bus.emit('chat', { id: m.id, name: m.name, team: m.team, text: m.text, teamOnly: m.teamOnly }),
+  ping(c, m) {
+    const p = vec(m.p), old = c.pings.filter((q) => q.id === m.id);
+    if (old.length >= PING.max) c.pings.splice(c.pings.indexOf(old[0]), 1);
+    const q = { key: ++c.pingKey, id: m.id, name: c.roster.get(m.id)?.name || '', place: (c.map.places || []).find((b) => inPlace({ x: p.x, y: p.y + 0.1, z: p.z }, b))?.name || '', ...p, at: c.net.now(), age: 0 };
+    c.pings.push(q); c.bus.emit('ping', { id: m.id, local: m.id === c.id, name: q.name, place: q.place, ...p });
+  },
   notice: (c, m) => c.bus.emit('notice', { text: m.text, kind: m.kind, time: m.time }),
   spotted(c, m) { c.spotted = new Set(m.ids); },
 };

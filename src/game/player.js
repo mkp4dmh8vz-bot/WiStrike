@@ -10,6 +10,8 @@ const HISTORY_STEP = 0.04;     // Abstand dazwischen in s, zusammen also rund ei
 // Diese Angaben über die Haltung darf der Client selbst machen, alles andere weiß der Server besser.
 const CLIENT_FLAGS = FLAG.GROUND | FLAG.CROUCH | FLAG.WALK | FLAG.FIRING | FLAG.RELOADING | FLAG.SCOPED | FLAG.THROWING | FLAG.BLIND;
 
+const GROUND = {};             // wird bei jeder Bodenabfrage wiederverwendet
+
 export class Player {
   constructor(id, { name, bot = false, peer = null }) {
     this.id = id; this.name = name; this.bot = bot; this.peer = peer;
@@ -21,6 +23,7 @@ export class Player {
     this.x = 0; this.y = 0; this.z = 0; this.vx = 0; this.vy = 0; this.vz = 0;
     this.yaw = 0; this.pitch = 0; this.crouch = 0; this.flags = 0; this.weapon = 'cutter';
     this.mover = -1; this.rx = 0; this.ry = 0; this.rz = 0;
+    this.beltX = 0; this.beltZ = 0;        // Tempo des Gurts unter den Füßen
     this.stateTime = 0;                    // Zeit der letzten Bewegungsdaten
     this.life = 0; this.waiting = false;   // Nummer des Einstiegs; waiting: Client hat ihn noch nicht übernommen
     this.history = []; this.historyAt = 0;
@@ -48,6 +51,8 @@ export class Player {
     this.yaw = s.yaw; this.pitch = clamp(s.pitch, -1.57, 1.57); this.crouch = clamp(s.crouch, 0, 1);
     this.flags = s.flags & CLIENT_FLAGS;
     this.place(world);
+    const v = this.mover < 0 && this.flags & FLAG.GROUND ? world.ground(this.x, this.y + 0.05, this.z, 0.3, 'solid', GROUND)?.conveyor : null;
+    this.beltX = v ? v[0] : 0; this.beltZ = v ? v[2] : 0;
   }
   // Lage in der Welt aus der gemeldeten Lage berechnen
   place(world) {
@@ -82,7 +87,7 @@ export class Player {
     const dt = this.bot ? 0 : clamp(t - this.stateTime, 0, 0.12);
     const air = !(this.flags & FLAG.GROUND);
     return {
-      id: this.id, x: this.rx + this.vx * dt, y: this.ry + (air ? this.vy * dt : 0), z: this.rz + this.vz * dt,
+      id: this.id, x: this.rx + (this.vx + this.beltX) * dt, y: this.ry + (air ? this.vy * dt : 0), z: this.rz + (this.vz + this.beltZ) * dt,
       vx: this.vx, vy: this.vy, vz: this.vz, yaw: this.yaw, pitch: this.pitch, crouch: this.crouch,
       flags: this.allFlags(t) | (frozen ? FLAG.FROZEN : 0), weapon: Math.max(0, weaponIndex(this.weapon)), mover: this.mover,
     };

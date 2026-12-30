@@ -57,9 +57,9 @@ export function createMenu({ root, bus, settings, mapData, onHost, onJoin, onSol
   const K = (k, t) => h('li', h('kbd', k), h('span', t));
   const help = h('div.sheet', { hidden: true, role: 'dialog', ariaLabel: 'Steuerung' }, h('div.sheet-in', h('header', h('h2', 'Steuerung'), h('button.ghost', { type: 'button', onclick: () => { help.hidden = true; } }, 'Fertig')),
     h('div.help', h('ul', K('W A S D', 'Laufen'), K('Shift', 'Schleichen, macht keine Geräusche'), K('Strg', 'Ducken, zweite Taste C'), K('Leertaste', 'Springen'), K('Maus links', 'Schießen'), K('Maus rechts', 'Zielfernrohr, Granate kurz werfen'), K('R', 'Nachladen')),
-      h('ul', K('B', 'Kaufmenü am Rundenanfang'), K('E', 'Sprengsatz legen oder entschärfen, Waffe aufheben'), K('1 bis 5', 'Waffe wählen'), K('Q', 'Letzte Waffe'), K('G', 'Waffe ablegen'), K('Tab', 'Punkteliste'), K('Y / U', 'Chat an alle / ans Team')),
+      h('ul', K('B', 'Kaufmenü am Rundenanfang'), K('M', 'Karte. Klick setzt einen Ping fürs Team'), K('E', 'Sprengsatz legen oder entschärfen, Waffe aufheben'), K('1 bis 5', 'Waffe wählen'), K('Q', 'Letzte Waffe'), K('G', 'Waffe ablegen'), K('Tab', 'Punkteliste'), K('Y / U', 'Chat an alle / ans Team')),
       h('div.how', h('h3', 'Worum es geht'), h('p', 'Saboteure legen den Sprengsatz auf Platz A oder B. Der Werkschutz verhindert das oder entschärft ihn. Geld gibt es für Abschüsse, Sprengsatz und Rundensiege.'),
-        h('p', 'Auf Rollenbahnen, Paletten und Hebern kannst du mitfahren. Regalbediengeräte in den Gassen überfahren dich.'),
+        h('p', 'Auf Rollenbahnen, Paletten und Hebern kannst du mitfahren. Am schnellsten geht es auf den beiden Gurten oben auf der Bühne, einer je Richtung. Regalbediengeräte in den Gassen überfahren dich.'),
         h('p', 'Spiel im Vollbild mit Chrome oder Edge. Sonst schließt Strg+W beim Ducken den Tab.')))));
   const testList = h('ul.net'), testSum = h('p.net-sum'), testCopy = h('button.act', { type: 'button', hidden: true }, 'Ergebnis kopieren');
   const test = h('div.sheet', { hidden: true, role: 'dialog', ariaLabel: 'Verbindungstest' }, h('div.sheet-in', h('header', h('h2', 'Verbindungstest'), h('button.ghost', { type: 'button', onclick: () => { test.hidden = true; } }, 'Fertig')),

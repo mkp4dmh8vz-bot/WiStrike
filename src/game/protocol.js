@@ -20,15 +20,16 @@
 //   fall    { speed }                       harter Aufprall
 //   blind   { amount, time }                eigene Blendung, damit Bots und Abschussliste davon wissen
 //   chat    { text, team }
+//   ping    { p: [x,y,z] }                  Stelle auf der Karte zeigen, nur das eigene Team sieht sie
 //   admin   { t, … }                        nur vom Host
 //
 // Server -> Client
 //   welcome, full, bye, roster, phase, spawn, inv, shot, slash, select, reload, throw, bounce, explode, effectend,
-//   hurt, kill, bomb, drop, dropmove, dropgone, pickup, buy, chat, notice, spotted, joined, left
+//   hurt, kill, bomb, drop, dropmove, dropgone, pickup, buy, chat, ping, notice, spotted, joined, left
 import { WEAPONS } from '../core/weapons.js';
 import { FLOW } from './tuning.js';
 
-export const PROTOCOL = 1;      // erhöhen, wenn sich Nachrichten ändern. Alte Seiten werden dann abgewiesen.
+export const PROTOCOL = 2;      // erhöhen, wenn sich Nachrichten oder die Map ändern. Alte Seiten werden dann abgewiesen.
 
 // ------------------------------------------------------------------ Texte säubern
 

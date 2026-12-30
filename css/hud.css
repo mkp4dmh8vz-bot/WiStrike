@@ -8,7 +8,8 @@
 .tl { position: absolute; left: 1.4rem; top: 1.4rem; width: 17rem; }
 .radar { width: 17rem; height: 17rem; background: rgba(20, 25, 28, .66); border-radius: 3px; overflow: hidden; }
 .radar canvas { width: 100%; height: 100%; display: block; }
-.place { margin-top: .4rem; font: 400 1.35rem/1.2 var(--schild); min-height: 1.6rem; }
+.where { display: flex; justify-content: space-between; align-items: baseline; margin-top: .4rem; min-height: 1.6rem; } .where span { padding: .05rem .55rem; background: var(--platte); border-radius: 3px; font-size: .92rem; white-space: nowrap; }
+.place { font: 400 1.35rem/1.2 var(--schild); }
 .money { display: flex; align-items: baseline; gap: .7rem; margin-top: .3rem; font-size: 1.5rem; }
 .money span { font-size: 1.05rem; opacity: 0; } .money .plus { color: #7fe0a9; } .money .minus { color: #ff9a9e; }
 .buyhint { display: inline-block; margin-top: .4rem; padding: .3rem .7rem; background: var(--platte); border-radius: 3px; }
@@ -54,6 +55,22 @@
 .wname { font: 400 1.3rem/1.2 var(--schild); }
 .fps { position: absolute; right: 1.4rem; top: 50%; color: #c6cfcb; }
 
+/* Pings: in der Halle als Marke mit Name und Entfernung, dazu auf Radar und Karte */
+.pins { position: absolute; inset: 0; --ping: #3ce6d2; }
+.pin { position: absolute; left: 0; top: 0; will-change: transform; } .pin i { position: absolute; left: -.75rem; top: -.75rem; width: 1.5rem; height: 1.5rem; border: .28rem solid var(--ping); border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(12, 15, 17, .75), inset 0 0 0 1.5px rgba(12, 15, 17, .75); animation: ping .35s ease-out; }
+.pin i::after { content: ''; position: absolute; inset: .22rem; border-radius: 50%; background: var(--ping); }
+.pin div { position: absolute; left: 0; bottom: 1.15rem; transform: translateX(-50%); text-align: center; white-space: nowrap; line-height: 1.25; } .pin b { display: block; color: var(--ping); } .pin span { font-size: .93rem; }
+/* außerhalb des Bildes: Pfeil zeigt, wohin man sich drehen muss */
+.pin i::before { content: ''; position: absolute; top: -.02rem; border: .5rem solid transparent; display: none; filter: drop-shadow(0 0 1px #0c0f11); }
+.pin.left i::before { display: block; right: 1.55rem; border-right-color: var(--ping); } .pin.right i::before { display: block; left: 1.55rem; border-left-color: var(--ping); }
+@keyframes ping { from { transform: scale(3); opacity: .2; } }
+
+/* ------------------------------------------------------------ Große Karte */
+.bigmap { position: fixed; inset: 0; z-index: 14; display: grid; place-items: center; background: rgba(14, 18, 20, .3); color: var(--hud); }
+.bm-in { padding: .9rem 1.2rem 1.2rem; background: rgba(28, 34, 37, .9); border-radius: 4px; }
+.bm-in header { display: flex; align-items: baseline; gap: 1.6rem; margin-bottom: .7rem; } .bm-in h2 { font: 400 2rem/1 var(--schild); } .bm-in p { color: #c6cfcb; }
+.bm-in canvas { display: block; width: min(92vw, calc((100vh - 11rem) * var(--seiten))); aspect-ratio: var(--seiten); cursor: none; }
+
 /* Fadenkreuz */
 .cross { position: absolute; left: 50%; top: 50%; width: 0; height: 0; --gap: 4px; --len: 10px; --th: 2px; --col: #5dff7b; }
 .cross i { position: absolute; background: var(--col); display: block; } .cross.line i { box-shadow: 0 0 0 1px rgba(0, 0, 0, .75); }
@@ -87,4 +104,4 @@
 .sb + .sb { margin-top: 1.3rem; } .sb header { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: .4rem; border-bottom: .25rem solid; } .sb.a header { border-color: var(--sab); } .sb.d header { border-color: var(--ws); } .sb h2, .sb header b { font: 400 1.9rem/1 var(--schild); }
 .sb table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .sb th { font-weight: 400; font-size: .87rem; color: #b4bfbb; text-align: right; padding: .4rem .6rem; } .sb th:first-child, .sb td:first-child { text-align: left; width: 44%; } .sb td { text-align: right; padding: .42rem .6rem; border-top: 1px solid #3d474c; } .sb .me td { background: rgba(255, 255, 255, .1); } .sb .dead td { color: #87938f; } .has-bomb { display: inline-block; width: .7rem; height: .7rem; margin-left: .5rem; background: var(--gelb); }
 .sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; } .sb-foot { margin-top: 1rem; color: #b4bfbb; } .sb-foot:empty { display: none; }
-@media (prefers-reduced-motion: reduce) { .banner { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .banner, .pin i { animation: none; } }

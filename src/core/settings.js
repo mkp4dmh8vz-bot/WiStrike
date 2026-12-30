@@ -5,7 +5,7 @@ export const DEFAULT_BINDS = {
   fire: ['Mouse0'], altfire: ['Mouse2'], reload: ['KeyR'], use: ['KeyE'], drop: ['KeyG'], inspect: ['KeyF'],
   slot1: ['Digit1'], slot2: ['Digit2'], slot3: ['Digit3'], slot4: ['Digit4'], slot5: ['Digit5'],
   lastweapon: ['KeyQ'], nextweapon: ['WheelDown'], prevweapon: ['WheelUp'],
-  buy: ['KeyB'], score: ['Tab'], chat: ['KeyY', 'Enter'], teamchat: ['KeyU'], menu: ['Escape'],
+  buy: ['KeyB'], map: ['KeyM'], score: ['Tab'], chat: ['KeyY', 'Enter'], teamchat: ['KeyU'], menu: ['Escape'],
 };
 export const DEFAULTS = {
   name: '', sens: 2.0, zoomSens: 1.0, invertY: false, rawMouse: true,

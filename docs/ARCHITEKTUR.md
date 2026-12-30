@@ -133,11 +133,13 @@ projectile.js  createProjectile({ type, x,y,z, vx,vy,vz, t });  stepProjectile(w
 
 nav.js      buildNav(world, opts) → Nav, navFromJSON(json) → Nav, nav.toJSON()
   nav.path(from, to, { avoid? }) → [{ x,y,z, jump? }] | null, nav.nearest(p) → {x,y,z}|null, nav.randomPoint(rand) → {x,y,z}
-  tools/engine/build-nav.mjs schreibt assets/nav.json aus der echten Map.
+  Schnelle Gurte (ab 3 m/s) kosten mit der Fahrtrichtung weniger und dagegen viel mehr als normaler Boden.
+  tools/engine/build-nav.mjs schreibt assets/nav.json aus der echten Map. Nach jeder Änderung an src/map/data.js ausführen.
 
 input.js    new Input({ element, settings })
   lock(), unlock(), locked, enabled, onLock(cb), fullscreen()
   poll() → { forward, right, jump, crouch, walk, fire, altfire, use, dx, dy (Radiant, fertig skaliert), pressed: Set<Aktion>, released: Set<Aktion> }
+  divert({ move(dx, dy), click(taste) } | null)       // Maus an die Karte weitergeben, Laufen geht weiter
   Aktionen und Tasten aus core/settings.js.
 
 ticker.js   createTicker(hz, fn(dt)) → { start(), stop() }     // Web Worker, läuft auch im Hintergrund-Tab weiter
@@ -176,6 +178,7 @@ client.js   new GameClient({ mapData, world, transport, bus, input, settings, pr
         progress: null | { kind: 'plant'|'defuse', value 0..1 } },
   spectate: null | { id, name, team, hp, weapon },
   players: [{ id, name, team, alive, bot, k, d, a, mvp, money, ping, hasBomb, x, z, yaw, spotted }],
+  pings: [{ key, id, name, place, x, y, z, age }],         // nur eigenes Team, ältester zuerst, nach PING.time Sekunden weg
   bomb: { state: 'none'|'carried'|'dropped'|'planted'|'defused'|'exploded', x, y, z, site, left } }
 ```
 `client.entities` für die Darstellung:
@@ -183,7 +186,7 @@ client.js   new GameClient({ mapData, world, transport, bus, input, settings, pr
 { players: [{ id, team, x,y,z,yaw,pitch,vx,vy,vz,crouch,flags,weapon,alive }],   // ohne die eigene Figur in Ich-Sicht
   drops: [{ id, weapon, x,y,z,yaw }], grenades: [{ gid, type, x,y,z, spin }], bomb: { visible, x,y,z, planted, blink } }
 ```
-`client.cmd`: `join(team|'auto')`, `buy(id)`, `drop()`, `chat(text, teamOnly)`, `spectateNext()`, `admin({ t:'addbot'|'kickbots'|'restart'|'option', … })`.
+`client.cmd`: `join(team|'auto')`, `buy(id)`, `drop()`, `chat(text, teamOnly)`, `ping(x, z)` (Rückgabe false = gerade nicht möglich), `spectateNext()`, `admin({ t:'addbot'|'kickbots'|'restart'|'option', … })`.
 
 ## 9. Ereignisse auf dem Bus
 
@@ -214,6 +217,7 @@ Sendet `GameClient`, hören tun Sound, Effekte und HUD. `id` = Spieler, `local: 
 | `pickup` | `{ id, local, weapon, x,y,z }` |
 | `crush` | `{ id, local, x,y,z }` von der Anlage erfasst |
 | `chat` | `{ id, name, team, text, teamOnly }` |
+| `ping` | `{ id, local, name, place, x,y,z }` Stelle auf der Karte, nur vom eigenen Team |
 | `notice` | `{ text, kind: 'info'|'gut'|'schlecht'|'bombe', time }` |
 | `join`, `leave` | `{ id, name, bot }` |
 | `ui` | `{ kind: 'hover'|'click'|'open'|'close'|'deny' }` sendet das HUD |

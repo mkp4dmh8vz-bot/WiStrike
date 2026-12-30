@@ -53,16 +53,16 @@ export function weaponSound(id) {
 }
 
 // Oberfläche -> vorhandener Klang. Fehlende Oberflächen nutzen einen verwandten Klang.
-const STEP = { sheet: ['metal', 1.12], mesh: ['grating', 1.1], glass: ['plastic', 1.2], flesh: ['rubber', 1.1], ladder: ['ladder', 1] };
+const STEP = { sheet: ['metal', 1.12], mesh: ['grating', 1.1], glass: ['plastic', 1.2], flesh: ['rubber', 1.1], ladder: ['ladder', 1], fir: ['cardboard', 1.2] };
 const STEPS = ['concrete', 'metal', 'grating', 'roller', 'rubber', 'wood', 'cardboard', 'plastic'];
 export function stepSound(mat) {
   if (STEPS.includes(mat)) return [mat, 1];
   return STEP[mat] || ['concrete', 1];
 }
 const HITS = ['concrete', 'metal', 'sheet', 'grating', 'mesh', 'roller', 'rubber', 'cardboard', 'wood', 'plastic', 'glass'];
-export const hitSound = (mat) => (mat === 'flesh' ? 'hit_body' : `hit_${HITS.includes(mat) ? mat : 'concrete'}`);
+export const hitSound = (mat) => (mat === 'flesh' ? 'hit_body' : mat === 'fir' ? 'hit_cardboard' : `hit_${HITS.includes(mat) ? mat : 'concrete'}`);
 // Granate springt auf: harte, metallische, hölzerne oder weiche Fläche
-export const bounceSound = (mat) => `bounce_${{ metal: 'metal', sheet: 'metal', grating: 'metal', mesh: 'metal', roller: 'metal', wood: 'wood', plastic: 'wood', cardboard: 'soft', rubber: 'soft', flesh: 'soft' }[mat] || 'hard'}`;
+export const bounceSound = (mat) => `bounce_${{ metal: 'metal', sheet: 'metal', grating: 'metal', mesh: 'metal', roller: 'metal', wood: 'wood', plastic: 'wood', cardboard: 'soft', rubber: 'soft', flesh: 'soft', fir: 'soft' }[mat] || 'hard'}`;
 export const knifeSound = (mat) => (['metal', 'sheet', 'grating', 'mesh', 'roller', 'concrete', 'glass'].includes(mat) ? 'knife_metal' : 'knife_cardboard');
 export const RICOCHET = { concrete: 0.3, metal: 0.5, roller: 0.5, grating: 0.25, sheet: 0.12 };
 

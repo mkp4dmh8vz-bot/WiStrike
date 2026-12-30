@@ -24,7 +24,7 @@ export function paintAtlas(aniso) {
   };
 
   // -------------------------------------------------------------- Ladungen: lange Seite, kurze Seite, oben
-  const K = 230, loads = Object.entries(LOADS).filter(([, l]) => l.kind !== 'leer' && l.kind !== 'stapel');
+  const K = 230, loads = Object.entries(LOADS).filter(([, l]) => !['leer', 'stapel', 'baum'].includes(l.kind));
   loads.forEach(([id, L], n) => {
     const rand = rng(977 + n * 131), h = Math.round((L.h - 0.15) * K), foil = L.kind === 'misch' || (L.kind === 'karton' && rand() < 0.55);
     const b1 = Math.floor(rand() * 12), white = rand() < 0.3, cols = L.kind === 'kisten' ? [3, 2] : [2 + Math.floor(rand() * 2), 2];

@@ -106,7 +106,17 @@ export class TeamPlan {
     const s = this.s, routes = s.routes.a[this.site]; if (!routes?.length) return null;
     const route = routes[Math.floor((brain.route || 0) * Math.min(2, routes.length))] || routes[0], c = centerOf(s.map.sites.find((k) => k.id === this.site));
     let i = route.length - 1; while (i > 0 && dist2(route[i], c) < 19) i--;
-    return route[Math.max(0, i - (brain.p.id % 4))];
+    return this.offBelt(route[Math.max(0, i - (brain.p.id % 4))], brain.p.id);
+  }
+  // Liegt der Punkt auf einem laufenden Band, einen festen Platz daneben nehmen
+  offBelt(q, seed = 0) {
+    const s = this.s, moving = (p) => !!s.world.ground(p.x, p.y + 0.3, p.z, 1)?.conveyor;
+    if (!s.nav || !moving(q)) return q;
+    for (let n = 0; n < 24; n++) {
+      const a = (n + seed) * 2.4, r = 1.6 + n * 0.12, p = s.nav.nearest({ x: q.x + Math.cos(a) * r, y: q.y, z: q.z + Math.sin(a) * r });
+      if (p && Math.abs(p.y - q.y) < 1 && dist2(p, q) < 5 && !moving(p)) return p;
+    }
+    return q;
   }
   plantPoint() {
     if (this.plantSpot?.site === this.site) return this.plantSpot;

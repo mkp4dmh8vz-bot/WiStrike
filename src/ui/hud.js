@@ -5,6 +5,7 @@ import { WEAPONS } from '../core/weapons.js';
 import { fovV, wrapAngle } from '../core/mathx.js';
 import { h, text, cls, css, show, euro, clock, icon, keyName } from './dom.js';
 import { createRadar } from './radar.js';
+import { pingFade } from './marks.js';
 
 export function createHud({ root, bus, settings, mapData }) {
   const $ = {};
@@ -12,13 +13,14 @@ export function createHud({ root, bus, settings, mapData }) {
 
   const el = h('div.hud', { hidden: true },
     $.flash = h('div.fx-flash'), $.hurt = h('div.fx-hurt'), $.low = h('div.fx-low'),
+    $.pins = h('div.pins'),
     $.scope = h('div.scope', { hidden: true }, h('i.sx'), h('i.sy'), h('i.sd')),
     $.cross = h('div.cross', h('i.l'), h('i.r'), h('i.t'), h('i.b'), h('i.d'), h('i.l.o'), h('i.r.o')),
     $.hit = h('div.hit', h('i'), h('i'), h('i'), h('i')),
     $.dirs = h('div.dirs'),
     h('div.tl',
       h('div.radar', $.radar = h('canvas')),
-      $.place = h('div.place'),
+      h('div.where', $.place = h('div.place'), $.mapKey = h('span')),
       h('div.money', $.money = h('b'), $.moneyDelta = h('span')),
       $.buyhint = h('div.buyhint')),
     h('div.top',
@@ -139,9 +141,30 @@ export function createHud({ root, bus, settings, mapData }) {
     css($.cross, '--col', c.color); css($.cross, 'opacity', String(c.alpha)); cls($.cross, 'dot', c.dot); cls($.cross, 'line', c.outline);
   }
 
+  // Pings in der Halle: Marke an der Stelle, außerhalb des Bildes am Rand. So sieht man, wohin man sich drehen muss.
+  const pins = new Map();
+  function pingPins(view, cam) {
+    if (!pins.size && !view.pings.length) return;
+    const W = window.innerWidth, H = window.innerHeight, k = H / 2 / Math.tan((fovV(cam.fov || 90) * Math.PI) / 360), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
+    const line = H * 0.075, atEdge = { left: [], right: [] };           // Marken am selben Rand untereinander setzen
+    for (const p of view.pings) {
+      let e = pins.get(p.key);
+      if (!e) { const far = h('span'); e = { el: $.pins.appendChild(h('div.pin', h('i'), h('div', h('b', p.name), far))), far }; pins.set(p.key, e); }
+      e.seen = st.frame;
+      const dx = p.x - cam.x, dy = p.y + 1.2 - cam.y, dz = p.z - cam.z, ahead = -dx * sy - dz * cy, right = dx * cy - dz * sy, deep = ahead * cp + dy * sp;
+      let x = deep > 0.1 ? (right / deep) * k : right < 0 ? -1e5 : 1e5, y = deep > 0.1 ? ((dy * cp - ahead * sp) / deep) * k : 0;
+      const s = Math.min(1, (W * 0.43) / Math.max(1, Math.abs(x)), (H * 0.36) / Math.max(1, Math.abs(y))); x *= s; y *= s;
+      const side = x < -W * 0.429 ? 'left' : x > W * 0.429 ? 'right' : null;
+      if (side) { while (atEdge[side].some((q) => Math.abs(q - y) < line)) y -= line / 2; atEdge[side].push(y); }
+      e.el.style.transform = `translate(${(W / 2 + x).toFixed(1)}px, ${(H / 2 - y).toFixed(1)}px)`; e.el.style.opacity = pingFade(p).toFixed(2);
+      cls(e.el, 'left', side === 'left'); cls(e.el, 'right', side === 'right'); text(e.far, `${p.place ? p.place + ', ' : ''}${Math.round(Math.hypot(dx, dz))} m`);
+    }
+    for (const [key, e] of pins) if (e.seen !== st.frame) { e.el.remove(); pins.delete(key); }
+  }
+
   function update(client, t, dt) {
     const view = client.view, me = view.me, cam = client.camera, now = performance.now();
-    st.meId = me.id;
+    st.meId = me.id; st.frame = (st.frame || 0) + 1;
     show(el, true);
     const body = me.alive || view.spectate;
     // Kopfzeile
@@ -166,7 +189,8 @@ export function createHud({ root, bus, settings, mapData }) {
       $.moneyDelta.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 2600, fill: 'forwards' });
     }
     st.money = me.money;
-    text($.place, me.place || '');
+    text($.place, me.place || ''); text($.mapKey, `${keyName(settings.binds.map?.[0])} Karte`);
+    pingPins(view, cam);
     show($.buyhint, me.canBuy); if (me.canBuy) text($.buyhint, `${keyName(settings.binds.buy[0])} Kaufmenü${view.phase === 'live' ? ' noch ' + Math.ceil(me.buyLeft) + ' s' : ''}`);
     // Waffe
     const w = WEAPONS[me.weapon], gun = w && w.mag;

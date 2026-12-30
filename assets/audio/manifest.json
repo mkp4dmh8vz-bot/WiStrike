@@ -167,6 +167,7 @@
 "ui_buy":{"file":"bedienung/ui_buy.ogg","group":"bedienung","variants":[[0.01,0.18752],[0.22752,0.18733]],"gain":0.49622,"note":"Gekauft: Scanner piept, Ware fällt ins Fach."},
 "ui_deny":{"file":"bedienung/ui_deny.ogg","group":"bedienung","variants":[[0.01,0.25812]],"gain":0.10481},
 "ui_chat":{"file":"bedienung/ui_chat.ogg","group":"bedienung","variants":[[0.01,0.17354]],"gain":0.13266},
+"ui_ping":{"file":"bedienung/ui_ping.ogg","group":"bedienung","variants":[[0.01,0.37806]],"gain":0.23504,"note":"Ping auf der Karte: heller Zweiklang wie ein Rufzeichen, gut zu hören, aber kurz."},
 "round_start":{"file":"runde/round_start.ogg","group":"runde","variants":[[0.01,1.49533]],"gain":0.57845,"note":"Schichtbeginn: tiefer Schlag, zwei Hornstöße."},
 "round_bomb":{"file":"runde/round_bomb.ogg","group":"runde","variants":[[0.01,2.2221]],"gain":0.6242,"note":"Bombe liegt: dreimal Zweiklang-Alarm über dunklem Grund."},
 "round_win":{"file":"runde/round_win.ogg","group":"runde","variants":[[0.01,2.87796]],"gain":0.49335},

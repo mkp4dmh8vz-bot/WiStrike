@@ -22,6 +22,7 @@ export class Input {
     this._down = new Set(); this._pressed = new Set(); this._released = new Set();
     this._spareP = new Set(); this._spareR = new Set();
     this._mx = 0; this._my = 0; this._wheel = 0; this._skip = 0; this._crouched = false;
+    this._other = null;          // Empfänger der Maus, solange die Karte offen ist (siehe divert)
     this._lockCbs = new Set(); this._offs = [];
     this._out = { forward: 0, right: 0, jump: false, crouch: false, walk: false, fire: false, altfire: false, use: false,
       dx: 0, dy: 0, dyaw: 0, dpitch: 0, pressed: this._spareP, released: this._spareR };
@@ -35,9 +36,10 @@ export class Input {
     on(document, 'mousemove', (e) => {
       if (!this.locked || !this.enabled) return;
       if (this._skip > 0) { this._skip--; return; }          // erste Meldung nach dem Sperren enthält oft einen Sprung
+      if (this._other) { this._other.move(e.movementX, e.movementY); return; }
       this._mx += e.movementX; this._my += e.movementY;
     });
-    on(document, 'mousedown', (e) => { if (this.locked && this.enabled) { e.preventDefault(); this._press('Mouse' + e.button); } });
+    on(document, 'mousedown', (e) => { if (!this.locked || !this.enabled) return; e.preventDefault(); if (this._other) this._other.click(e.button); else this._press('Mouse' + e.button); });
     on(document, 'mouseup', (e) => { if (this.locked && e.button > 2) e.preventDefault(); this._release('Mouse' + e.button); });
     on(document, 'auxclick', (e) => { if (this.locked) e.preventDefault(); });
     on(document, 'contextmenu', (e) => { if (this.locked || e.target === this.element) e.preventDefault(); });
@@ -64,6 +66,9 @@ export class Input {
   }
   unlock() { if (this.locked) document.exitPointerLock(); }
   onLock(cb) { this._lockCbs.add(cb); return () => this._lockCbs.delete(cb); }
+  // Maus an ein Fenster im Spiel weitergeben: to = { move(dx, dy), click(taste) }. Laufen geht weiter, Blick und Waffe ruhen.
+  // null gibt die Maus an das Spiel zurück.
+  divert(to) { this._other = to; this._mx = this._my = this._wheel = 0; for (const c of [...this._down]) if (c.startsWith('Mouse')) this._release(c); }
 
   // Vollbild an oder aus. Im Vollbild gehören auch Strg+W, Strg+T und Strg+1..9 dem Spiel (Chrome, Edge).
   async fullscreen(on = true) {
@@ -115,6 +120,7 @@ export class Input {
     if (e.ctrlKey) e.preventDefault();                        // nie zoomen
     if (!this.enabled || !this.locked) return;
     e.preventDefault();
+    if (this._other) return;
     const d = e.deltaMode === 0 ? e.deltaY : e.deltaY * 40;   // Zeilen in Bildpunkte umrechnen
     if (d * this._wheel < 0) this._wheel = 0;
     this._wheel += d;

@@ -366,6 +366,9 @@ function siteA(k, pick) {
 
 // -------------------------------------------------------------------------------------------- Bühne mit Tray-Bahnen
 const LIFTS = [{ x: -34, z: 9.6, y1: STAGE }, { x: 25.65, z: -19.2, y1: STAGE }];
+// Zwei Gurte zum Mitfahren, einer je Richtung. Rechtsverkehr: Der südliche läuft nach Osten, der nördliche nach Westen.
+// Mehr als 4 m/s kann das Gurtbild nicht zeigen (shade.js).
+export const RIDE = { speed: 4, lanes: [{ z: 7.45, from: -40, to: 12, dir: 1 }, { z: 5.95, from: -40, to: 10.9, dir: -1 }] };
 
 function stage(k) {
   const { deck, railing, conv, clip, fill, column, cabinets, prop, stairs, box, pallet, emitters, part, wall } = k;
@@ -386,14 +389,16 @@ function stage(k) {
   railing('z', 13.97, 4, 14, S, [[4.25, 6.55], [8.6, 10.4], [11, 13]]);
   railing('x', L.z - 1.03, L.x - 1, L.x + 1, S); railing('x', L.z + 1.03, L.x - 1, L.x + 1, S);
 
-  // Tray-Bahnen in Arbeitshöhe (nicht betretbar) und der flache Gurt als Schnellstrecke
+  // Tray-Bahnen in Arbeitshöhe (nicht betretbar)
   const tray = (z, a, b) => { conv('tray', 'x', z, a, b, 1, 2.2, { y0: S, y1: S + 0.85 }); clip([a, S + 0.85, z - 0.4], [b, S + 3, z + 0.4]); };
   tray(4.7, -40, 11); tray(13.3, -40, 12.2);
-  conv('belt', 'x', 7.3, -40, 12, 1, 2.2, { y0: S, y1: S + 0.3 });
-  // Scannertunnel über dem Gurt
-  prop('scanner', -14, S, 7.3, 0, [[[-0.7, 0, -0.95], [0.7, 2.6, -0.75], 'sheet'], [[-0.7, 0, 0.75], [0.7, 2.6, 0.95], 'sheet'], [[-0.7, 2.4, -0.95], [0.7, 2.75, 0.95], 'sheet']]);
+  // Schnellstrecke: flache Gurte in beide Richtungen
+  for (const l of RIDE.lanes) conv('belt', 'x', l.z, l.from, l.to, l.dir, RIDE.speed, { y0: S, y1: S + 0.3 });
+  // Scannerportal über beiden Gurten. Die nördliche Stütze steht hinter der Tray-Bahn, damit die Fahrspur frei bleibt
+  const half = 2.19, post = 0.2;
+  prop('scanner', -14, S, 6.26, 0, [[[-0.7, 0, -half], [0.7, 2.6, -half + post], 'sheet'], [[-0.7, 0, half - post], [0.7, 2.6, half], 'sheet'], [[-0.7, 2.4, -half], [0.7, 2.75, half], 'sheet']], { half, post });
   // Tray-Heber und Technik als Deckung
-  prop('trayLift', 11.6, S, 4.75, 0, [[[-0.6, 0, -0.7], [0.6, 4.6, 0.55], 'metal']], { h: 4.6 });
+  prop('trayLift', 11.6, S, 4.6, 0, [[[-0.6, 0, -0.55], [0.6, 4.6, 0.5], 'metal']], { h: 4.6 });   // schließt mit der Tray-Bahn ab, damit man vom Steg gerade auf den Gurt kommt
   prop('trayLift', -7, S, 10.1, 0, [[[-0.6, 0, -0.75], [0.6, 3.4, 0.75], 'metal']], { h: 3.4 });
   prop('trayLift', -21, S, 12.0, 0, [[[-0.6, 0, -0.5], [0.6, 3.4, 0.5], 'metal']], { h: 3.4 });
   cabinets(-26, 9.6, 2, 3, { y: S }); cabinets(4.6, 9.3, 0, 2, { y: S });
@@ -409,7 +414,7 @@ function stage(k) {
   emitters.push(
     { id: 'tray-nord', kind: 'traylane', pos: [-14, S + 0.9, 4.7], size: [50, 0.5, 0.8], gain: 0.8 },
     { id: 'tray-sued', kind: 'traylane', pos: [-14, S + 0.9, 13.3], size: [50, 0.5, 0.8], gain: 0.8 },
-    { id: 'gurt', kind: 'belt', pos: [-14, S + 0.3, 7.3], size: [52, 0.4, 1.4], gain: 0.8 },
+    { id: 'gurt', kind: 'belt', pos: [-14, S + 0.3, 6.7], size: [52, 0.4, 2.9], gain: 0.8 },
   );
 }
 
@@ -655,7 +660,7 @@ function movers(k) {
     { x: R.x0, y: RH, z: R.z1, wait: 0.8 }, { x: R.x1, y: RH, z: R.z1, wait: 0.8 },
     { x: R.x1, y: RH, z: R.z0, wait: 0.8 }, { x: R.x0, y: RH, z: R.z0, wait: 0.8 },
   ], { speed: R.speed, accel: 1.5 });
-  const mix = ['voll1', 'leer', 'halb2', 'voll4', 'halb1', 'leer', 'voll7', 'halb4', 'stapel5', 'voll2', 'leer', 'halb3', 'voll5', 'halb1', 'leer', 'voll8', 'halb2', 'leer'];
+  const mix = ['voll1', 'leer', 'halb2', 'voll4', 'halb1', 'leer', 'voll7', 'halb4', 'stapel5', 'voll2', 'leer', 'baum', 'voll5', 'halb1', 'leer', 'voll8', 'halb2', 'leer'];
   machines.ring = { period: loop.duration, track: loop };
   for (let i = 0; i < R.count; i++) {
     const load = mix[i % mix.length], shift = (i * loop.duration) / R.count;

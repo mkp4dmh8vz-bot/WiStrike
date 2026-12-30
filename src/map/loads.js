@@ -29,6 +29,9 @@ export const LOADS = {
   // Mischpalette, wie sie aus der Kommissioniermaschine kommt
   misch1: { h: 1.92, mat: 'cardboard', kind: 'misch', layers: 6 },
   misch2: { h: 1.86, mat: 'cardboard', kind: 'misch', layers: 6 },
+  // Geschmückter Weihnachtsbaum. Höher darf er nicht werden, sonst passt er im Kreisel nicht unter dem Überstieg durch.
+  // tiers = Kollision in Stufen: [halbe Breite, von, bis]
+  baum: { h: 2.05, mat: 'fir', kind: 'baum', tiers: [[0.44, 0.15, 0.85], [0.33, 0.85, 1.4], [0.18, 1.4, 1.9]] },
 };
 
 export const FULL = ['voll1', 'voll2', 'voll3', 'voll4', 'voll5', 'voll6', 'voll7', 'voll8'];

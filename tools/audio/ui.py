@@ -55,6 +55,12 @@ def ui_chat(r, i):
     return seq(.22, (0, modes(n_(.2), [1245, 2490, 3735], [.12, .07, .04], [1, .3, .12]), 0), (.055, modes(n_(.16), [1661, 3322], [.12, .06], [1, .25]), -3))
 
 
+@sound('ui_ping', 'bedienung', 1, -30, kbps=64)
+def ui_ping(r, i):
+    """Ping auf der Karte: heller Zweiklang wie ein Rufzeichen, gut zu hören, aber kurz."""
+    return seq(.55, (0, modes(n_(.34), [1318.5, 2637, 3955], [.22, .10, .05], [1, .32, .12]), 0), (.10, modes(n_(.44), [1975.5, 3951, 5926], [.30, .12, .06], [1, .26, .08]), -1), (0, snap(r, 3000, .012, .12, 700), -12))
+
+
 # ---------------------------------------------------------------- Rundensignale
 def horn(f, dur, bright=1.0):
     """Signalhorn: gestapelte Obertöne, die Helligkeit folgt dem Anblasen."""

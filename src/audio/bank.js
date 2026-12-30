@@ -1,4 +1,5 @@
 // Klangspeicher: liest das Manifest, lädt und entpackt alle Dateien. Fehlende Dateien werden übersprungen.
+import { VERSION } from '../core/const.js';
 const BASE = new URL('../../assets/audio/', import.meta.url);
 const ORDER = ['bedienung', 'waffen', 'schritte', 'einschlaege', 'treffer', 'waffen_mechanik', 'messer', 'sprengung', 'runde', 'raum', 'waffen_fern', 'anlage'];
 const PARALLEL = 8;
@@ -32,7 +33,7 @@ export function createBank({ onProgress } = {}) {
     const decoder = context || (Offline ? new Offline(1, 1, 48000) : null);
     if (!decoder) { onProgress?.(1); return false; }
     try {
-      const r = await fetch(new URL('manifest.json', BASE));
+      const r = await fetch(new URL('manifest.json?v=' + VERSION, BASE));
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       manifest = await r.json();
     } catch (e) { console.warn('[klang] Manifest fehlt, das Spiel läuft stumm:', e.message || e); onProgress?.(1); return false; }

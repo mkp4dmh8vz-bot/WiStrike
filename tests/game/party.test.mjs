@@ -53,3 +53,20 @@ test('Beitreten mitten im Spiel, doppelte Namen, voller Raum, Verlassen', () => 
   const extra = g.join('Elfter'); g.run(0.5); assert.equal(extra.client.view.connected, false); assert.match(extra.client.view.refused, /voll/);
   late.transport.close(); g.run(0.5); assert.ok(g.all[0].events('leave').some((e) => e.name === 'Uli 2')); assert.ok(!g.all[0].client.view.players.some((p) => p.name === 'Uli 2'));
 });
+
+test('Pings: nur das eigene Team sieht sie, höchstens drei je Spieler, nach acht Sekunden sind sie weg', () => {
+  const g = party({ mapData, options: { bots: false }, names: ['Eins', 'Zwei', 'Drei'] }), [a, b, d] = g.all;
+  assert.equal(a.client.cmd.ping(3, -4), false, 'ohne Team kein Ping');
+  g.run(0.5); a.client.cmd.join('a'); d.client.cmd.join('d'); g.run(0.2); b.client.cmd.join('a'); g.run(0.5);
+  assert.equal(a.client.cmd.ping(3, -4), true); assert.equal(a.client.cmd.ping(4, -4), false, 'zwei auf einmal gehen nicht'); g.run(0.3);
+  for (const p of [a, b]) { assert.equal(p.client.view.pings.length, 1); assert.equal(p.client.view.pings[0].name, 'Eins'); assert.deepEqual([p.client.view.pings[0].x, p.client.view.pings[0].z], [3, -4]); }
+  assert.equal(d.client.view.pings.length, 0, 'der Gegner sieht nichts'); assert.equal(d.events('ping').length, 0);
+  assert.equal(a.events('ping')[0].local, true); assert.equal(b.events('ping')[0].local, false);
+  for (let i = 0; i < 4; i++) { a.client.cmd.ping(i, 1); g.run(0.4); }
+  assert.deepEqual(b.client.view.pings.map((p) => p.x), [1, 2, 3], 'die ältesten weichen'); g.run(8.1); assert.equal(b.client.view.pings.length, 0);
+  // Unsinn von außen: wird verworfen oder auf die Halle begrenzt
+  a.client.send({ m: 'ping', p: [1, 'x', 2] }); a.client.send({ m: 'ping' }); g.run(0.4); assert.equal(b.client.view.pings.length, 0);
+  a.client.send({ m: 'ping', p: [1e9, 5, -1e9] }); g.run(0.4); const q = b.client.view.pings[0]; assert.ok(q.x <= mapData.bounds.max[0] && q.z >= mapData.bounds.min[2]);
+  // Teamwechsel: die Pings der alten Seite sind weg
+  b.client.cmd.join('d'); g.run(0.5); assert.equal(b.client.view.pings.length, 0);
+});

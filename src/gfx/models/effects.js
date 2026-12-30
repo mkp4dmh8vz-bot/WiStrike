@@ -11,6 +11,7 @@ const IMPACT = {
   concrete: [T.holeStone, [0.62, 0.60, 0.57], 5, T.chip, [0.45, 0.44, 0.42], 5, 0], metal: [T.holeMetal, [0.42, 0.42, 0.43], 1, 0, null, 0, 9], sheet: [T.holeMetal, [0.45, 0.45, 0.46], 1, 0, null, 0, 7], grating: [-1, [0.4, 0.4, 0.4], 1, 0, null, 0, 8], mesh: [-1, [0.4, 0.4, 0.4], 0, 0, null, 0, 5],
   roller: [T.holeMetal, [0.4, 0.4, 0.4], 1, 0, null, 0, 8], rubber: [T.holeStone, [0.12, 0.12, 0.12], 2, T.chip, [0.05, 0.05, 0.05], 4, 0], cardboard: [T.holeCard, [0.62, 0.50, 0.34], 3, T.chip, [0.60, 0.44, 0.26], 8, 0], wood: [T.holeWood, [0.55, 0.42, 0.26], 2, T.splinter, [0.62, 0.45, 0.24], 8, 0],
   plastic: [T.holeCard, [0.4, 0.42, 0.45], 2, T.shard, [0.30, 0.38, 0.50], 5, 0], glass: [T.holeGlass, [0.8, 0.85, 0.88], 1, T.shard, [0.80, 0.90, 0.95], 9, 0], flesh: [-1, [0.3, 0.03, 0.02], 0, 0, null, 0, 0],
+  fir: [-1, [0.16, 0.26, 0.15], 2, T.splinter, [0.05, 0.17, 0.07], 11, 0],
 };
 
 // Bildtafel mit allen Formen, einmal beim Start gezeichnet

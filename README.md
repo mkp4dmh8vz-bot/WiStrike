@@ -19,6 +19,7 @@ Taktik-Shooter im Browser: 5 gegen 5 in einer vollautomatischen Logistikanlage. 
 | Maus links / rechts | Schießen / Zielfernrohr |
 | R | Nachladen |
 | B | Kaufmenü am Rundenanfang |
+| M | Karte öffnen und schließen. Klick setzt einen Ping fürs eigene Team, nach 8 Sekunden ist er weg |
 | E | Sprengsatz legen, entschärfen, Waffe aufheben |
 | 1 bis 5, Q, Mausrad | Waffe wechseln |
 | G | Waffe ablegen |
@@ -26,6 +27,8 @@ Taktik-Shooter im Browser: 5 gegen 5 in einer vollautomatischen Logistikanlage. 
 | Y / U | Chat an alle / ans Team |
 
 Alle Tasten lassen sich in den Einstellungen ändern.
+
+**Schnell über die Map:** Oben auf der Bühne laufen zwei Gurte, einer nach Osten, einer nach Westen. Wer mitläuft, ist in 5 statt 8 Sekunden auf der anderen Seite.
 
 ## Mehrspieler: was dahinter steckt
 
@@ -46,7 +49,7 @@ Es gibt keinen Build-Schritt. Datei auf GitHub ändern, speichern, etwa eine Min
 | Was | Wo |
 |---|---|
 | Waffenwerte, Preise | `src/core/weapons.js` |
-| Rundenzeit, Geld, Bombenzeit, Laufgefühl | `src/core/const.js` |
+| Rundenzeit, Geld, Bombenzeit, Laufgefühl, Dauer der Pings | `src/core/const.js` |
 | Tasten und Voreinstellungen | `src/core/settings.js` |
 | Aufbau der Map, Fahrpläne von Kränen und Paletten | `src/map/data.js` |
 | Verhalten der Bots | `src/game/bots.js` |

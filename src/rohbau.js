@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { WEAPONS } from './core/weapons.js';
 import { hitCapsules } from './core/hitbox.js';
 
-const COLOR = { concrete: 0xb9bdba, metal: 0x8d989c, sheet: 0xdfe3e1, grating: 0x77858b, mesh: 0xf0c800, roller: 0x5b666b, rubber: 0x343b3f, cardboard: 0xb98f5e, wood: 0xa57c4d, plastic: 0x4f7ea8, glass: 0x9cc6d8 };
+const COLOR = { concrete: 0xb9bdba, metal: 0x8d989c, sheet: 0xdfe3e1, grating: 0x77858b, mesh: 0xf0c800, roller: 0x5b666b, rubber: 0x343b3f, cardboard: 0xb98f5e, wood: 0xa57c4d, plastic: 0x4f7ea8, glass: 0x9cc6d8, fir: 0x1f5a2c };
 const mats = {};
 const mat = (m) => (mats[m] ??= new THREE.MeshStandardMaterial({ color: COLOR[m] ?? 0x999999, roughness: m === 'metal' ? 0.45 : 0.85, metalness: m === 'metal' || m === 'grating' ? 0.4 : 0, transparent: m === 'mesh' || m === 'glass', opacity: m === 'mesh' ? 0.28 : m === 'glass' ? 0.3 : 1, depthWrite: m !== 'mesh' && m !== 'glass' }));
 
