@@ -115,7 +115,7 @@ async function start(kind, code) {
       if (kind === 'host') {
         status('Raum wird geöffnet');
         s.net = await E.hostRoom({ code: params.get('raum') || undefined, onStatus: status, onGuest: guest });
-        s.code = s.net.code; hostSide = E.mergeTransports(lb.host, s.net);
+        s.net.onPaths = showReach; s.code = s.net.code; hostSide = E.mergeTransports(lb.host, s.net);
       }
       const world = new E.World(mapData);
       const nav = await loadNav(world);
@@ -169,20 +169,25 @@ bus.on('closed', (e) => { if (running && session) end(e.text || 'Die Verbindung 
 // ------------------------------------------------------------------ Teamwahl, Pause, Tasten
 const room = () => (session?.code ? { code: session.code, link: `${location.origin}${location.pathname}#${session.code}` } : null);
 // Wie gut ist der Raum erreichbar, und wie hängen wir dran?
-function reach() {
-  const s = session; if (s?.net) { const l = s.net.paths(), n = l.filter((p) => p.state === 'auf').length; return n ? `Neue Mitspieler finden dich über ${n} von ${l.length} Vermittlern.` : 'Gerade ist kein Vermittler erreichbar. Neue Mitspieler kommen im Moment nicht rein.'; }
-  if (s?.kind === 'join') return `${s.transport.kind() === 'umweg' ? 'Verbunden über den Umweg' : 'Direkt verbunden'}, ${Math.round(s.transport.rtt() * 1000)} ms zum Host.`;
-  return null;
+function showReach() {
+  const s = session; let r = null;
+  if (s?.net) {
+    const l = s.net.paths(), n = l.filter((p) => p.state === 'auf').length;
+    r = n ? { text: `Freunde finden deinen Raum über ${n} von ${l.length} Vermittlern.` } : l.some((p) => p.state === 'startet') ? { text: 'Die Vermittler werden geprüft.' }
+      : { bad: true, text: 'Achtung: Nur Tabs auf diesem PC kommen in deinen Raum. Dein Netz lässt keinen Vermittler durch, das ist typisch für Firmennetz und VPN.' };
+  } else if (s?.kind === 'join' && s.transport?.kind) r = { text: `${s.transport.kind() === 'umweg' ? 'Verbunden über den Umweg' : 'Direkt verbunden'}, ${Math.round(s.transport.rtt() * 1000)} ms zum Host.` };
+  menu.setReach(r);
 }
 function chooseTeam() {
   release();
   menu.hidePause();
+  showReach();
   menu.showTeams(session.client, (team) => { session.client.cmd.join(team); session.joined = true; grab(); }, room());
 }
 function openPause() {
   if (!session || menu.pauseOpen || menu.teamsOpen) return;
-  buy.hide(); release();
-  menu.showPause({ resume: closePause, team: () => { menu.hidePause(); chooseTeam(); }, leave: () => end(), room: room(), reach: reach(), admin: session.server ? (o) => session.client.cmd.admin(o) : null });
+  buy.hide(); release(); showReach();
+  menu.showPause({ resume: closePause, team: () => { menu.hidePause(); chooseTeam(); }, leave: () => end(), room: room(), admin: session.server ? (o) => session.client.cmd.admin(o) : null });
 }
 function closePause() { menu.hidePause(); menu.panel.hide(); grab(); }
 

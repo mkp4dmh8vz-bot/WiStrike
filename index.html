@@ -9,22 +9,110 @@
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/b612.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/gidole.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="css/style.css?v=1f8b8be5">
+<link rel="stylesheet" href="css/hud.css?v=8792ba26">
+<!-- Versionsstempel, erzeugt von tools/stempeln.mjs -->
 <script type="importmap">
-{ "imports": {
+{
+ "imports": {
   "three": "./vendor/three/three.module.js",
   "three/addons/": "./vendor/three/addons/",
   "three/examples/jsm/": "./vendor/three/addons/",
   "n8ao": "./vendor/n8ao/N8AO.js",
-  "postprocessing": "./vendor/n8ao/postprocessing-stub.js"
-} }
+  "postprocessing": "./vendor/n8ao/postprocessing-stub.js",
+  "./src/audio/bank.js": "./src/audio/bank.js?v=17e1cddf",
+  "./src/audio/emitters.js": "./src/audio/emitters.js?v=c5c2ce60",
+  "./src/audio/index.js": "./src/audio/index.js?v=61b82fac",
+  "./src/audio/mixer.js": "./src/audio/mixer.js?v=993d484a",
+  "./src/audio/table.js": "./src/audio/table.js?v=20293126",
+  "./src/audio/voices.js": "./src/audio/voices.js?v=87e0952a",
+  "./src/core/bus.js": "./src/core/bus.js?v=f12d9031",
+  "./src/core/const.js": "./src/core/const.js?v=d81ad472",
+  "./src/core/hitbox.js": "./src/core/hitbox.js?v=bcb7c033",
+  "./src/core/mathx.js": "./src/core/mathx.js?v=f87540e6",
+  "./src/core/settings.js": "./src/core/settings.js?v=c88cf0ad",
+  "./src/core/track.js": "./src/core/track.js?v=0b048d63",
+  "./src/core/weapons.js": "./src/core/weapons.js?v=92030106",
+  "./src/engine/input.js": "./src/engine/input.js?v=180945aa",
+  "./src/engine/motor.js": "./src/engine/motor.js?v=c9eb3ed4",
+  "./src/engine/nav.js": "./src/engine/nav.js?v=54292333",
+  "./src/engine/net/clock.js": "./src/engine/net/clock.js?v=6acb7006",
+  "./src/engine/net/codec.js": "./src/engine/net/codec.js?v=6f8d9fe1",
+  "./src/engine/net/crypt.js": "./src/engine/net/crypt.js?v=5aa02737",
+  "./src/engine/net/diagnose.js": "./src/engine/net/diagnose.js?v=f9e788af",
+  "./src/engine/net/hub.js": "./src/engine/net/hub.js?v=7260fba6",
+  "./src/engine/net/index.js": "./src/engine/net/index.js?v=2149e0a0",
+  "./src/engine/net/interp.js": "./src/engine/net/interp.js?v=cd0eddcd",
+  "./src/engine/net/link.js": "./src/engine/net/link.js?v=b01acce8",
+  "./src/engine/net/mqtt.js": "./src/engine/net/mqtt.js?v=ef669da1",
+  "./src/engine/net/paths.js": "./src/engine/net/paths.js?v=f90afc4c",
+  "./src/engine/net/peerjs.js": "./src/engine/net/peerjs.js?v=db6a80c1",
+  "./src/engine/net/relay.js": "./src/engine/net/relay.js?v=cc74c0e3",
+  "./src/engine/net/rtc.js": "./src/engine/net/rtc.js?v=6c932f05",
+  "./src/engine/projectile.js": "./src/engine/projectile.js?v=824f426f",
+  "./src/engine/ticker.js": "./src/engine/ticker.js?v=bbeb8111",
+  "./src/engine/world.js": "./src/engine/world.js?v=6a6b26b7",
+  "./src/game/bomb.js": "./src/game/bomb.js?v=325a67ac",
+  "./src/game/bot-brain.js": "./src/game/bot-brain.js?v=a14e7a74",
+  "./src/game/bot-buy.js": "./src/game/bot-buy.js?v=3a0cbb65",
+  "./src/game/bot-team.js": "./src/game/bot-team.js?v=f310a985",
+  "./src/game/bot-walk.js": "./src/game/bot-walk.js?v=74da3b17",
+  "./src/game/bots.js": "./src/game/bots.js?v=746c7540",
+  "./src/game/client.js": "./src/game/client.js?v=2ea89e9a",
+  "./src/game/combat.js": "./src/game/combat.js?v=1dff109c",
+  "./src/game/damage.js": "./src/game/damage.js?v=ff3be1e0",
+  "./src/game/drops.js": "./src/game/drops.js?v=993060c6",
+  "./src/game/flash.js": "./src/game/flash.js?v=2d524b48",
+  "./src/game/flight.js": "./src/game/flight.js?v=c25093c8",
+  "./src/game/grenades.js": "./src/game/grenades.js?v=1231ef73",
+  "./src/game/hands.js": "./src/game/hands.js?v=41246a2e",
+  "./src/game/inventory.js": "./src/game/inventory.js?v=7b6a82ec",
+  "./src/game/match.js": "./src/game/match.js?v=362f869c",
+  "./src/game/player.js": "./src/game/player.js?v=fd619a79",
+  "./src/game/protocol.js": "./src/game/protocol.js?v=df29ad4a",
+  "./src/game/recoil.js": "./src/game/recoil.js?v=a0656f14",
+  "./src/game/remotes.js": "./src/game/remotes.js?v=7ef868db",
+  "./src/game/rules.js": "./src/game/rules.js?v=281557e2",
+  "./src/game/server.js": "./src/game/server.js?v=1e603cfe",
+  "./src/game/tuning.js": "./src/game/tuning.js?v=51d532b6",
+  "./src/game/vision.js": "./src/game/vision.js?v=94fc67eb",
+  "./src/gfx/models/character.js": "./src/gfx/models/character.js?v=02783289",
+  "./src/gfx/models/effects.js": "./src/gfx/models/effects.js?v=363565f5",
+  "./src/gfx/models/index.js": "./src/gfx/models/index.js?v=45b7111a",
+  "./src/gfx/models/loader.js": "./src/gfx/models/loader.js?v=20080135",
+  "./src/gfx/models/material.js": "./src/gfx/models/material.js?v=8e7db937",
+  "./src/gfx/models/palette.js": "./src/gfx/models/palette.js?v=eafbc11b",
+  "./src/gfx/models/viewmodel.js": "./src/gfx/models/viewmodel.js?v=183d76a7",
+  "./src/gfx/postprocessing-stub.js": "./src/gfx/postprocessing-stub.js?v=da01c97f",
+  "./src/gfx/renderer.js": "./src/gfx/renderer.js?v=eee13608",
+  "./src/gfx/shade.js": "./src/gfx/shade.js?v=d1047aa3",
+  "./src/map/build/paint.js": "./src/map/build/paint.js?v=c4341d03",
+  "./src/map/build/parts.js": "./src/map/build/parts.js?v=a5130ae8",
+  "./src/map/build/shape.js": "./src/map/build/shape.js?v=9a1b8239",
+  "./src/map/data.js": "./src/map/data.js?v=b38b92c5",
+  "./src/map/flow.js": "./src/map/flow.js?v=e5cccde6",
+  "./src/map/kit.js": "./src/map/kit.js?v=73635323",
+  "./src/map/loads.js": "./src/map/loads.js?v=c2d87937",
+  "./src/map/testmap.js": "./src/map/testmap.js?v=55bfc068",
+  "./src/map/visual.js": "./src/map/visual.js?v=213ce325",
+  "./src/rohbau.js": "./src/rohbau.js?v=6e1d5965",
+  "./src/scene.js": "./src/scene.js?v=a9face79",
+  "./src/ui/buymenu.js": "./src/ui/buymenu.js?v=3e7970ea",
+  "./src/ui/dom.js": "./src/ui/dom.js?v=bba82820",
+  "./src/ui/hud.js": "./src/ui/hud.js?v=bb70aea6",
+  "./src/ui/menu.js": "./src/ui/menu.js?v=6bc6460c",
+  "./src/ui/plan.js": "./src/ui/plan.js?v=952ca53f",
+  "./src/ui/radar.js": "./src/ui/radar.js?v=9b2e8cf4",
+  "./src/ui/score.js": "./src/ui/score.js?v=8a7acd62",
+  "./src/ui/settings-panel.js": "./src/ui/settings-panel.js?v=2d78f9c9"
+ }
+}
 </script>
 </head>
 <body>
 <canvas id="game" hidden></canvas>
 <div id="ui"></div>
 <noscript><p style="padding:2rem">WiStrike braucht JavaScript.</p></noscript>
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/main.js?v=9d272fa5"></script>
 </body>
 </html>

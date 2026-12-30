@@ -4,7 +4,7 @@
 //   2. Der Mitspieler ruft den Raum, der Host antwortet mit seinen Verbindungsdaten.
 //   3. Direkte Verbindung per WebRTC, notfalls über einen TURN-Server.
 //   4. Klappt das nicht in wenigen Sekunden, laufen die Spieldaten als Umweg über einen Vermittler (relay.js).
-// Testschalter in der Adresse: ?vermittler=ws://… (PeerJS), ?mqtt=ws://…, ?ntfy=http://… oder =aus, ?ice=aus, ?direkt=aus
+// Testschalter in der Adresse: ?vermittler=ws://… (PeerJS), ?mqtt=ws://…, ?ntfy=http://… oder =aus, ?ice=aus, ?direkt=aus, ?tabs=aus
 import { Hub } from './hub.js';
 import { HostClock } from './clock.js';
 import { Link } from './link.js';
@@ -13,12 +13,13 @@ import { Paths, BROKERS } from './paths.js';
 import { createCrypt } from './crypt.js';
 import { makeRoomCode } from './index.js';
 
-export const NET_VERSION = 2;          // hochzählen, wenn alte und neue Fassungen nicht mehr zusammenpassen
+export const NET_VERSION = 3;          // hochzählen, wenn alte und neue Fassungen nicht mehr zusammenpassen
 export const ICE = [
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
   // Freier TURN-Server von Evan Brass (github.com/evan-brass/masquerade), öffentlicher Zugang
   { urls: ['turn:turn.evan-brass.net', 'turns:turn.evan-brass.net:443?transport=tcp'], username: 'guest', credential: 'password' },
 ];
+export const NET_BLOCKED = 'Dein Netz lässt keinen Vermittler durch, darum können sich die Rechner nicht finden. Das ist typisch für Firmennetz und VPN. Zu Hause oder über einen Handy-Hotspot sollte es klappen.';
 const DIRECT_WAIT = 7000;              // ms, so lange darf die direkte Verbindung brauchen, danach zusätzlich der Umweg
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => 'abcdefghijkmnpqrstuvwxyz23456789'[n & 31]).join('');
 
@@ -28,7 +29,7 @@ export function netConfig(opts = {}) {
   if (v('vermittler')) cfg.peerjs = v('vermittler') === 'aus' ? false : v('vermittler');
   if (v('mqtt')) cfg.mqtt = v('mqtt') === 'aus' ? [] : [{ name: 'MQTT Test', url: v('mqtt'), relay: true }];
   if (v('ntfy')) cfg.ntfy = v('ntfy') === 'aus' ? false : v('ntfy');
-  cfg.noDirect = v('direkt') === 'aus';
+  cfg.noDirect = v('direkt') === 'aus'; if (v('tabs') === 'aus') cfg.local = false;
   cfg.rtc = { iceServers: v('ice') === 'aus' ? [] : ICE };
   return { ...cfg, ...opts.net };
 }
@@ -90,15 +91,18 @@ export async function hostRtc(opts = {}) {
     if (l.path === path) l.receive(bytes);
   };
 
-  say('Raum wird geöffnet', 'info');
+  say('Raum wird geöffnet, Vermittler werden geprüft', 'info');
+  let reached = true;
   for (let n = 0; ; n++) {
     code = opts.code || makeRoomCode(); crypt = await createCrypt(code);
     paths = new Paths({ crypt, self: 'host', cfg, onMessage, onRelay, onState: () => hub.onPaths?.(paths.list()) });
     try { await paths.open(); break; } catch (e) {
-      paths.close();
-      if (e.code === 'taken' && !opts.code && n < 5) continue;
-      const text = e.code === 'taken' ? `Der Raumcode ${code} ist gerade vergeben. Öffne einen neuen Raum.` : 'Kein Vermittler erreichbar. Entweder fehlt das Internet oder dein Netz sperrt die Verbindung. Mit „Verbindung testen“ siehst du mehr.';
-      say(text, 'schlecht'); throw new Error(text);
+      if (e.code === 'taken') {
+        paths.close(); if (!opts.code && n < 5) continue;
+        const text = `Der Raumcode ${code} ist gerade vergeben. Öffne einen neuen Raum.`; say(text, 'schlecht'); throw new Error(text);
+      }
+      reached = false; if (paths.local) break;
+      paths.close(); say(NET_BLOCKED, 'schlecht'); throw new Error(NET_BLOCKED);
     }
   }
   hub.code = code;
@@ -109,7 +113,8 @@ export async function hostRtc(opts = {}) {
   hub.kick = (id) => links.get(id)?.close('entfernt');
   hub.close = () => { for (const l of [...links.values(), ...relays.values()]) l.close(); setTimeout(() => paths.close(), 250); };
   farewell(() => { for (const l of links.values()) l.close(); });
-  say(`Raum ${code} ist offen.`, 'gut');
+  hub.report = () => paths.report();
+  if (reached) say(`Raum ${code} ist offen.`, 'gut'); else say(`Raum ${code} ist nur auf diesem PC erreichbar. ${NET_BLOCKED}`, 'schlecht');
   return hub;
 }
 
@@ -163,7 +168,9 @@ export async function joinRtc(opts = {}) {
   say('Vermittler werden verbunden', 'info');
   const paths = new Paths({ crypt, self: me, cfg, onMessage, onRelay: (_, bytes, path) => { if (relay && relay.path === path) relay.receive(bytes); } });
   const stop = (text) => { over = true; for (const t of timers) clearTimeout(t); clearInterval(timer); direct?.close(); relay?.close(); setTimeout(() => paths.close(), 300); say(text, 'schlecht'); return new Error(text); };
-  try { await paths.open(); } catch { throw stop('Kein Vermittler erreichbar. Entweder fehlt das Internet oder dein Netz sperrt die Verbindung. Mit „Verbindung testen“ siehst du mehr.'); }
+  let blocked = false;
+  const opening = paths.open().catch(() => { blocked = true; later(() => { if (!answered) tell.no(Object.assign(new Error('gesperrt'), { code: 'netz' })); }, 3000); });
+  await Promise.race([opening, new Promise((r) => setTimeout(r, 1200))]);
 
   let sdp = null;
   if (!cfg.noDirect && typeof RTCPeerConnection !== 'undefined') {
@@ -174,12 +181,15 @@ export async function joinRtc(opts = {}) {
   }
   say(`Raum ${code} wird gesucht`, 'info');
   let tries = 0;
-  const knock = () => { if (answered || link || over) return; paths.send('host', { t: 'offer', v: NET_VERSION, call, sdp: sdp || '' }, { rare: tries < 3 }); tries++; later(knock, 2000); };
+  const knock = () => { if (answered || link || over) return; paths.send('host', { t: 'offer', v: NET_VERSION, call, sdp: sdp || '' }, { rare: tries % 3 === 0 }); tries++; later(knock, 1500); };
   knock();
-  later(() => { if (!answered) tell.no(Object.assign(new Error('still'), { code: 'keinraum' })); }, opts.timeout || 18000);
+  // Sobald ein weiterer Weg steht, dort gleich nochmal anklopfen
+  let known = 0; paths.onState = () => { const n = paths.openCount; if (n > known) { known = n; if (!answered && !link && !over) paths.send('host', { t: 'offer', v: NET_VERSION, call, sdp: sdp || '' }); } };
+  later(() => { if (!answered) tell.no(Object.assign(new Error('still'), { code: blocked || !paths.openCount ? 'netz' : 'keinraum' })); }, opts.timeout || 20000);
   later(() => tell.no(Object.assign(new Error('zeit'), { code: 'blockiert' })), 40000);
   try { await chosen; } catch (e) {
-    throw stop(e.code === 'keinraum' ? `Raum ${code} antwortet nicht. Stimmt der Code, und ist der Host noch im Spiel?`
+    if (e.code !== 'version') say(paths.report(), 'schlecht');
+    throw stop(e.code === 'netz' ? NET_BLOCKED : e.code === 'keinraum' ? `Raum ${code} antwortet nicht. Dein Netz ist in Ordnung. Stimmt der Code, ist der Host noch im Spiel, und zeigt sein Pausenmenü erreichbare Vermittler?`
       : e.code === 'version' ? 'Ihr habt verschiedene Spielversionen. Ladet beide die Seite mit Strg+F5 neu.'
       : 'Der Raum wurde gefunden, aber keine Verbindung kommt durch. Mit „Verbindung testen“ siehst du, was dein Netz sperrt.');
   }

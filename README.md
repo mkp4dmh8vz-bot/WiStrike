@@ -34,7 +34,8 @@ GitHub Pages liefert nur Dateien aus, einen Spielserver gibt es nicht. Darum lä
 - Der Host muss die Seite offen lassen. Geht er raus, ist die Partie vorbei.
 - Zum Finden des Raums werden mehrere öffentliche Vermittler gleichzeitig benutzt (PeerJS, MQTT-Broker, ntfy). Einer genügt. Danach laufen die Spieldaten direkt zwischen den Rechnern.
 - Sperrt ein Netz die direkte Verbindung, geht es über einen TURN-Server oder verschlüsselt über einen MQTT-Broker weiter. Das ist etwas träger. Diese Dienste sind kostenlos und ohne Garantie.
-- Klappt es nicht: Im Menü zeigt **Verbindung testen**, was dein Netz sperrt.
+- Beim Öffnen eines Raums steht unter dem Code, über wie viele Vermittler Freunde ihn finden. Steht dort eine gelbe Warnung, sperrt dein Netz alles. Im Menü zeigt **Verbindung testen** die Einzelheiten.
+- Zum Ausprobieren allein: zwei Fenster im selben Browser öffnen, das geht auch ganz ohne Vermittler.
 - **Datenschutz:** Bei einer Direktverbindung können Mitspieler technisch die IP-Adresse der Gegenseite sehen. Den Raum-Link also nur an Leute geben, denen du vertraust.
 - In manchen Firmennetzen ist alles gesperrt. Dann hilft ein Handy-Hotspot oder das Ausschalten des VPN.
 
@@ -51,7 +52,7 @@ Es gibt keinen Build-Schritt. Datei auf GitHub ändern, speichern, etwa eine Min
 | Verhalten der Bots | `src/game/bots.js` |
 | Menüs und Anzeige im Spiel | `src/ui/`, `css/` |
 
-Wie alles zusammenhängt, steht in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md). Lokal starten: `node tools/serve.mjs 8080`, dann http://localhost:8080 öffnen.
+Wie alles zusammenhängt, steht in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md). Lokal starten: `node tools/serve.mjs 8080`, dann http://localhost:8080 öffnen. Nach Änderungen am Code `node tools/stempeln.mjs` ausführen, damit niemand alte Dateien aus dem Zwischenspeicher bekommt.
 
 ## Lizenzen
 

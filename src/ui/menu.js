@@ -96,10 +96,13 @@ export function createMenu({ root, bus, settings, mapData, onHost, onJoin, onSol
     teamGrid.replaceChildren(card('a'), card('d'), h('button.team.auto', { type: 'button', onclick: () => pick('auto') }, h('b', 'Egal'), h('span', 'dahin, wo jemand fehlt')));
     roomBox(roomInfo, room); teams.hidden = false; teamGrid.firstChild.focus({ preventScroll: true });
   }
+  // Zeile „wie gut ist der Raum erreichbar“ in Teamwahl und Pausenmenü
+  let reach = null;
+  function setReach(r = reach) { reach = r; for (const e of root.querySelectorAll('.reach')) { e.textContent = r?.text || ''; e.hidden = !r; e.classList.toggle('bad', !!r?.bad); } }
   function roomBox(box, room) {
     box.replaceChildren(); if (!room?.code) return;
     const b = h('button.act', { type: 'button', onclick: async () => { click(); try { await navigator.clipboard.writeText(room.link); b.textContent = 'Kopiert'; } catch { b.textContent = room.link; } setTimeout(() => { b.textContent = 'Link kopieren'; }, 2500); } }, 'Link kopieren');
-    box.append(h('span', 'Raum'), h('b.code', room.code), b);
+    box.append(h('span', 'Raum'), h('b.code', room.code), b, h('p.reach')); setReach();
   }
 
   // ---------------------------------------------------------------- Pause
@@ -109,7 +112,7 @@ export function createMenu({ root, bus, settings, mapData, onHost, onJoin, onSol
   function showPause(o) {
     const b = (t, fn, c = '') => h('button.act' + c, { type: 'button', onclick: () => { click(); fn(); } }, t);
     pauseList.replaceChildren(b('Weiterspielen', o.resume, '.main'), b('Team wechseln', o.team), b('Einstellungen', () => panel.show()), b('Spiel verlassen', o.leave));
-    roomBox(pauseRoom, o.room); if (o.reach) pauseRoom.append(h('p.reach', o.reach)); pauseHost.replaceChildren();
+    roomBox(pauseRoom, o.room); pauseHost.replaceChildren();
     if (o.admin) {
       pauseHost.append(h('h3', 'Du bist Host'),
         seg('Bots auffüllen', [[true, 'Ja'], [false, 'Nein']], () => m.bots, (v) => { m.bots = v; o.admin({ t: 'option', key: 'bots', value: v }); }),
@@ -128,7 +131,7 @@ export function createMenu({ root, bus, settings, mapData, onHost, onJoin, onSol
   }
 
   return {
-    el, panel, message, showTeams, showPause, roomBox, step,
+    el, panel, message, showTeams, showPause, roomBox, step, setReach,
     hidePause() { pause.hidden = true; }, hideTeams() { teams.hidden = true; },
     get pauseOpen() { return !pause.hidden; }, get teamsOpen() { return !teams.hidden; },
     show(joinCode) { el.hidden = false; plant.start(); if (joinCode) { code.value = joinCode; joinBtn.disabled = joinCode.length < 5; joinForm.classList.add('ready'); } },

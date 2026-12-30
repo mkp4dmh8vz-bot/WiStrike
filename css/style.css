@@ -138,5 +138,5 @@ input[type=checkbox] { width: 1.4rem; height: 1.4rem; accent-color: var(--anthra
 .net-body { grid-row: 2 / 4; padding: 1.4rem 1.6rem 1.8rem; overflow-y: auto; display: grid; gap: 1.1rem; justify-items: start; }
 .net { display: grid; gap: .45rem; width: 100%; } .net li { display: grid; grid-template-columns: 1.4rem 13rem 1fr; align-items: center; min-height: 2.1rem; border-bottom: 1px solid #cfd4d0; } .net .lamp { background: var(--gelb); } .net .lamp.ok { background: var(--gruen); } .net .lamp.error { background: var(--rot); } .net b { font-weight: 400; }
 .net-sum { font-size: 1.1rem; max-width: 66ch; } .net-sum.ok, .net-sum.no { font-weight: 700; } .net-sum.no { color: var(--rot); }
-.reach { flex-basis: 100%; color: #b4bfbb; font-size: .95rem; } .room { flex-wrap: wrap; }
+.reach { flex-basis: 100%; color: #b4bfbb; font-size: .95rem; max-width: 62ch; } .reach.bad { padding: .6rem .9rem; background: var(--gelb); color: #1d2326; border-radius: 3px; } .room { flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) { .steps .run::before { animation: none; } }
